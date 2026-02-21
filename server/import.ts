@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import { eq } from 'drizzle-orm';
 import * as schema from './db/schema.ts';
+import { categorizeTransaction } from './categorize.ts';
 import type { NormalizedTransaction } from '../src/lib/parsers/types.ts';
 
 interface ImportResult {
@@ -51,12 +52,15 @@ export function importTransactions(
         continue;
       }
 
+      const categoryId = categorizeTransaction(db, tx.description);
+
       db.insert(schema.transactions).values({
         date: tx.date,
         description: tx.description,
         amountCents: tx.amountCents,
         currency: tx.currency,
         sourceAccount: tx.sourceAccount,
+        categoryId,
         dedupHash,
         rawData: tx.rawData,
         importId,

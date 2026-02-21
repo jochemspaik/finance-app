@@ -2,8 +2,10 @@ import express from 'express';
 import path from 'path';
 import { db } from './db/index.ts';
 import { seedCategories } from './db/seed.ts';
+import { eq, desc } from 'drizzle-orm';
 import { categories, transactions } from './db/schema.ts';
 import { importTransactions } from './import.ts';
+import { createRuleFromCorrection } from './categorize.ts';
 import type { NormalizedTransaction } from '../src/lib/parsers/types.ts';
 
 const app = express();
@@ -36,10 +38,43 @@ app.post('/api/import', (req, res) => {
   res.json(result);
 });
 
-// Get all transactions
+// Get all transactions (newest first)
 app.get('/api/transactions', (_req, res) => {
-  const rows = db.select().from(transactions).all();
+  const rows = db.select().from(transactions).orderBy(desc(transactions.date)).all();
   res.json(rows);
+});
+
+// Get all categories
+app.get('/api/categories', (_req, res) => {
+  const rows = db.select().from(categories).all();
+  res.json(rows);
+});
+
+// Update transaction category + create rule
+app.patch('/api/transactions/:id/category', (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const { categoryId, rulePattern } = req.body as {
+    categoryId: number;
+    rulePattern: string;
+  };
+
+  if (!categoryId) {
+    res.status(400).json({ error: 'categoryId is required' });
+    return;
+  }
+
+  // Update the transaction
+  db.update(transactions)
+    .set({ categoryId })
+    .where(eq(transactions.id, id))
+    .run();
+
+  // Create rule from the correction pattern
+  if (rulePattern) {
+    createRuleFromCorrection(db, rulePattern, categoryId);
+  }
+
+  res.json({ ok: true });
 });
 
 // Serve static files in production
