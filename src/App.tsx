@@ -6,16 +6,16 @@ import DashboardPage from './pages/DashboardPage';
 
 function NavBar() {
   const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `px-3 py-2 text-sm font-medium rounded-md transition-colors ${
+    `px-3 py-1.5 text-[13px] font-medium rounded-lg transition-all duration-150 ${
       isActive
-        ? 'bg-primary text-primary-foreground'
-        : 'text-muted-foreground hover:text-foreground hover:bg-accent'
+        ? 'bg-accent text-foreground'
+        : 'text-muted-foreground hover:text-foreground'
     }`;
 
   return (
-    <nav className="border-b bg-background">
-      <div className="max-w-5xl mx-auto px-6 flex items-center h-14 gap-1">
-        <span className="font-semibold mr-6">Finance</span>
+    <nav className="border-b border-border/50 bg-background/80 backdrop-blur-sm sticky top-0 z-50">
+      <div className="max-w-5xl mx-auto px-6 flex items-center h-12 gap-0.5">
+        <span className="text-sm font-semibold tracking-tight mr-6 text-foreground/90">Finance</span>
         <NavLink to="/" end className={linkClass}>Import</NavLink>
         <NavLink to="/transactions" className={linkClass}>Transacties</NavLink>
         <NavLink to="/dashboard" className={linkClass}>Dashboard</NavLink>

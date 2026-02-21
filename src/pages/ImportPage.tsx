@@ -73,34 +73,38 @@ export default function ImportPage() {
   }
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-4">Import</h1>
+    <div className="p-6 pt-8">
+      <h1 className="text-lg font-semibold tracking-tight mb-1">Import</h1>
+      <p className="text-[13px] text-muted-foreground mb-6">
+        Upload een CSV-export van Revolut of Bunq.
+      </p>
 
-      <Card className="p-6 max-w-lg">
-        <p className="text-muted-foreground mb-4">
-          Importeer een CSV-export van Revolut of Bunq. Het formaat wordt automatisch herkend.
-        </p>
-
-        <div className="flex items-center gap-3">
+      <Card className="p-5 max-w-md border-border/50">
+        <div className="space-y-4">
           <input
             ref={fileRef}
             type="file"
             accept=".csv"
-            className="text-sm file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 file:cursor-pointer"
+            className="w-full text-[13px] text-muted-foreground file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[13px] file:font-medium file:bg-accent file:text-foreground hover:file:bg-accent/80 file:cursor-pointer file:transition-colors"
           />
-          <Button onClick={handleImport} disabled={loading}>
-            {loading ? 'Importeren...' : 'Importeer'}
+          <Button
+            onClick={handleImport}
+            disabled={loading}
+            size="sm"
+            className="w-full rounded-lg"
+          >
+            {loading ? 'Importeren...' : 'Importeer CSV'}
           </Button>
         </div>
 
         {lastResult && (
-          <div className="mt-4 text-sm space-y-1">
-            <p className="text-green-600">{lastResult.imported} geïmporteerd</p>
+          <div className="mt-4 pt-4 border-t border-border/50 text-[13px] space-y-1">
+            <p className="text-emerald-400">{lastResult.imported} geïmporteerd</p>
             {lastResult.skipped > 0 && (
-              <p className="text-muted-foreground">{lastResult.skipped} overgeslagen (duplicaten)</p>
+              <p className="text-muted-foreground">{lastResult.skipped} overgeslagen</p>
             )}
             {lastResult.errors.length > 0 && (
-              <p className="text-red-600">{lastResult.errors.length} fout(en)</p>
+              <p className="text-red-400">{lastResult.errors.length} fout(en)</p>
             )}
           </div>
         )}

@@ -57,57 +57,61 @@ export default function TransactionsPage() {
   const uncategorizedCount = transactions.filter(t => t.categoryId === null).length;
 
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-bold">Transacties</h1>
+    <div className="p-6 pt-8">
+      <div className="flex items-center justify-between mb-1">
+        <h1 className="text-lg font-semibold tracking-tight">Transacties</h1>
         <div className="flex items-center gap-3">
           {uncategorizedCount > 0 && (
-            <span className="text-sm text-muted-foreground">
+            <span className="text-[13px] text-muted-foreground">
               {uncategorizedCount} uncategorized
             </span>
           )}
           <Button
             variant={showUncategorizedOnly ? 'default' : 'outline'}
             size="sm"
+            className="rounded-lg text-[13px] h-7"
             onClick={() => setShowUncategorizedOnly(!showUncategorizedOnly)}
           >
             {showUncategorizedOnly ? 'Toon alle' : 'Alleen uncategorized'}
           </Button>
         </div>
       </div>
+      <p className="text-[13px] text-muted-foreground mb-6">
+        {transactions.length} transacties{filtered.length !== transactions.length ? ` (${filtered.length} getoond)` : ''}
+      </p>
 
       {transactions.length === 0 ? (
-        <p className="text-muted-foreground">Geen transacties. Importeer eerst een CSV-bestand.</p>
+        <p className="text-[13px] text-muted-foreground">Geen transacties. Importeer eerst een CSV-bestand.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-[13px]">
             <thead>
-              <tr className="border-b text-left">
-                <th className="py-2 pr-4 font-medium text-muted-foreground">Datum</th>
-                <th className="py-2 pr-4 font-medium text-muted-foreground">Omschrijving</th>
-                <th className="py-2 pr-4 font-medium text-muted-foreground text-right">Bedrag</th>
-                <th className="py-2 pr-4 font-medium text-muted-foreground">Bron</th>
-                <th className="py-2 font-medium text-muted-foreground">Categorie</th>
+              <tr className="border-b border-border/50">
+                <th className="py-2 pr-4 font-medium text-muted-foreground text-left text-[11px] uppercase tracking-wider">Datum</th>
+                <th className="py-2 pr-4 font-medium text-muted-foreground text-left text-[11px] uppercase tracking-wider">Omschrijving</th>
+                <th className="py-2 pr-4 font-medium text-muted-foreground text-right text-[11px] uppercase tracking-wider">Bedrag</th>
+                <th className="py-2 pr-4 font-medium text-muted-foreground text-left text-[11px] uppercase tracking-wider">Bron</th>
+                <th className="py-2 font-medium text-muted-foreground text-left text-[11px] uppercase tracking-wider">Categorie</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map(tx => (
-                <tr key={tx.id} className="border-b hover:bg-accent/50 transition-colors">
-                  <td className="py-2 pr-4 tabular-nums">{tx.date}</td>
-                  <td className="py-2 pr-4 max-w-xs truncate">{tx.description}</td>
-                  <td className={`py-2 pr-4 text-right tabular-nums ${
-                    tx.amountCents >= 0 ? 'text-green-600' : ''
+                <tr key={tx.id} className="border-b border-border/30 hover:bg-accent/30 transition-colors">
+                  <td className="py-2.5 pr-4 tabular-nums text-muted-foreground">{tx.date}</td>
+                  <td className="py-2.5 pr-4 max-w-xs truncate">{tx.description}</td>
+                  <td className={`py-2.5 pr-4 text-right tabular-nums ${
+                    tx.amountCents >= 0 ? 'text-emerald-400' : ''
                   }`}>
                     {formatEuro(tx.amountCents)}
                   </td>
-                  <td className="py-2 pr-4 text-muted-foreground">
+                  <td className="py-2.5 pr-4 text-muted-foreground">
                     {tx.sourceAccount === 'revolut-holdings' ? 'Revolut' : 'Bunq'}
                   </td>
-                  <td className="py-2">
+                  <td className="py-2.5">
                     {editingId === tx.id ? (
                       <select
                         autoFocus
-                        className="text-sm border rounded px-2 py-1 bg-background"
+                        className="text-[13px] border border-border/50 rounded-lg px-2 py-1 bg-card text-foreground"
                         defaultValue=""
                         onChange={e => {
                           const catId = parseInt(e.target.value, 10);
@@ -127,20 +131,20 @@ export default function TransactionsPage() {
                       >
                         {tx.categoryId ? (
                           <span
-                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium"
+                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium"
                             style={{
-                              backgroundColor: `${categoryMap.get(tx.categoryId)?.color}20`,
+                              backgroundColor: `${categoryMap.get(tx.categoryId)?.color}18`,
                               color: categoryMap.get(tx.categoryId)?.color || undefined,
                             }}
                           >
                             <span
-                              className="w-2 h-2 rounded-full"
+                              className="w-1.5 h-1.5 rounded-full"
                               style={{ backgroundColor: categoryMap.get(tx.categoryId)?.color || undefined }}
                             />
                             {categoryMap.get(tx.categoryId)?.name}
                           </span>
                         ) : (
-                          <span className="text-muted-foreground text-xs">—</span>
+                          <span className="text-muted-foreground/50 text-[11px]">+ categorie</span>
                         )}
                       </button>
                     )}
