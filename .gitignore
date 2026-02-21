@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# Database
+finance.db
+finance.db-wal
+finance.db-shm
+
+# Drizzle migrations (tables created programmatically)
+drizzle/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
