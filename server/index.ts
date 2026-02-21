@@ -6,6 +6,7 @@ import { eq, desc } from 'drizzle-orm';
 import { categories, transactions } from './db/schema.ts';
 import { importTransactions } from './import.ts';
 import { createRuleFromCorrection } from './categorize.ts';
+import { getDashboardData, getAvailableMonths } from './dashboard.ts';
 import type { NormalizedTransaction } from '../src/lib/parsers/types.ts';
 
 const app = express();
@@ -75,6 +76,22 @@ app.patch('/api/transactions/:id/category', (req, res) => {
   }
 
   res.json({ ok: true });
+});
+
+// Dashboard data
+app.get('/api/dashboard/months', (_req, res) => {
+  const months = getAvailableMonths(db);
+  res.json(months);
+});
+
+app.get('/api/dashboard', (req, res) => {
+  const month = req.query.month as string;
+  if (!month || !/^\d{4}-\d{2}$/.test(month)) {
+    res.status(400).json({ error: 'month query param required (YYYY-MM)' });
+    return;
+  }
+  const data = getDashboardData(db, month);
+  res.json(data);
 });
 
 // Serve static files in production
