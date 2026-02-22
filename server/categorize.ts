@@ -4,33 +4,39 @@ import type { Db } from './db/index.ts';
 
 export type Rule = typeof schema.categorizationRules.$inferSelect;
 
-export function loadRules(db: Database): Rule[] {
+export function loadRules(db: Db): Rule[] {
   return db.select()
     .from(schema.categorizationRules)
     .orderBy(desc(schema.categorizationRules.hitCount))
     .all();
 }
 
-export function categorizeTransaction(db: Db, description: string, preloadedRules?: Rule[]): number | null {
-  const rules = preloadedRules ?? loadRules(db);
+export function matchRule(description: string, rules: Rule[]): { categoryId: number; ruleId: number } | null {
   const descLower = description.toLowerCase();
-
   for (const rule of rules) {
     if (descLower.includes(rule.pattern.toLowerCase())) {
-      // Increment hit count
-      db.update(schema.categorizationRules)
-        .set({ hitCount: sql`${schema.categorizationRules.hitCount} + 1` })
-        .where(eq(schema.categorizationRules.id, rule.id))
-        .run();
-
-      return rule.categoryId;
+      return { categoryId: rule.categoryId, ruleId: rule.id };
     }
+  }
+  return null;
+}
+
+export function categorizeTransaction(db: Db, description: string, preloadedRules?: Rule[]): number | null {
+  const rules = preloadedRules ?? loadRules(db);
+  const match = matchRule(description, rules);
+
+  if (match) {
+    db.update(schema.categorizationRules)
+      .set({ hitCount: sql`${schema.categorizationRules.hitCount} + 1` })
+      .where(eq(schema.categorizationRules.id, match.ruleId))
+      .run();
+    return match.categoryId;
   }
 
   return null;
 }
 
-export function applyCategorizationRules(db: Database): void {
+export function applyCategorizationRules(db: Db): void {
   // Get uncategorized transactions
   const uncategorized = db.select()
     .from(schema.transactions)

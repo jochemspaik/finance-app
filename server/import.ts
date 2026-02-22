@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import { eq } from 'drizzle-orm';
 import * as schema from './db/schema.ts';
-import { categorizeTransaction, loadRules } from './categorize.ts';
+import { matchRule, loadRules } from './categorize.ts';
 import type { Db } from './db/index.ts';
 import type { NormalizedTransaction } from '../src/lib/parsers/types.ts';
 
@@ -55,7 +55,8 @@ export function importTransactions(
           continue;
         }
 
-        const categoryId = categorizeTransaction(tx, t.description, rules);
+        const match = matchRule(t.description, rules);
+        const categoryId = match?.categoryId ?? null;
 
         tx.insert(schema.transactions).values({
           date: t.date,

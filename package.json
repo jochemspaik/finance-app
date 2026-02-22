@@ -17,6 +17,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.78.0",
     "@tailwindcss/vite": "^4.2.0",
     "better-sqlite3": "^12.6.2",
     "class-variance-authority": "^0.7.1",

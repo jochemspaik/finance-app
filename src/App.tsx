@@ -3,6 +3,7 @@ import { Toaster } from '@/components/ui/sonner';
 import ImportPage from './pages/ImportPage';
 import TransactionsPage from './pages/TransactionsPage';
 import DashboardPage from './pages/DashboardPage';
+import ReviewPage from './pages/ReviewPage';
 
 function NavBar() {
   const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -33,6 +34,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<ImportPage />} />
             <Route path="/transactions" element={<TransactionsPage />} />
+            <Route path="/review" element={<ReviewPage />} />
             <Route path="/dashboard" element={<DashboardPage />} />
           </Routes>
         </main>

@@ -6,7 +6,8 @@ import { eq, desc } from 'drizzle-orm';
 import { categories, transactions } from './db/schema.ts';
 import { importTransactions } from './import.ts';
 import { createRuleFromCorrection } from './categorize.ts';
-import { getDashboardData, getAvailableMonths } from './dashboard.ts';
+import { getDashboardData, getAvailableMonths, getTrendData } from './dashboard.ts';
+import { aiCategorizeUncategorized, applyAiDecisions, validateDecisions, aiAvailable } from './ai-categorize.ts';
 
 
 const app = express();
@@ -100,6 +101,35 @@ app.patch('/api/transactions/:id/category', (req, res) => {
   res.json({ ok: true });
 });
 
+// AI categorization
+app.post('/api/categorize/ai', async (_req, res) => {
+  if (!aiAvailable) {
+    res.status(503).json({ error: 'Anthropic API key not configured' });
+    return;
+  }
+
+  try {
+    const suggestions = await aiCategorizeUncategorized(db);
+    res.json({ suggestions });
+  } catch (err) {
+    console.error('AI categorization failed:', err);
+    res.status(500).json({ error: 'AI categorization failed' });
+  }
+});
+
+// Apply reviewed AI decisions
+app.post('/api/categorize/apply', (req, res) => {
+  const { decisions } = req.body ?? {};
+
+  if (!Array.isArray(decisions) || !validateDecisions(decisions)) {
+    res.status(400).json({ error: 'Invalid decisions: each must have numeric transactionId, categoryId, and string description' });
+    return;
+  }
+
+  const applied = applyAiDecisions(db, decisions);
+  res.json({ applied });
+});
+
 // Dashboard data
 app.get('/api/dashboard/months', (_req, res) => {
   const months = getAvailableMonths(db);
@@ -113,6 +143,12 @@ app.get('/api/dashboard', (req, res) => {
     return;
   }
   const data = getDashboardData(db, month);
+  res.json(data);
+});
+
+app.get('/api/dashboard/trends', (req, res) => {
+  const monthCount = parseInt(req.query.months as string) || 6;
+  const data = getTrendData(db, monthCount);
   res.json(data);
 });
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { formatEuro } from '@/lib/format';
@@ -20,6 +21,7 @@ interface Category {
 }
 
 export default function TransactionsPage() {
+  const navigate = useNavigate();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [showUncategorizedOnly, setShowUncategorizedOnly] = useState(false);
@@ -80,6 +82,16 @@ export default function TransactionsPage() {
             <span className="text-[13px] text-muted-foreground">
               {uncategorizedCount} uncategorized
             </span>
+          )}
+          {uncategorizedCount > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-lg text-[13px] h-7"
+              onClick={() => navigate('/review')}
+            >
+              Categoriseer met AI
+            </Button>
           )}
           <Button
             variant={showUncategorizedOnly ? 'default' : 'outline'}

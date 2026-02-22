@@ -1,4 +1,4 @@
-import { sql, and, eq, ne, isNull, or, desc } from 'drizzle-orm';
+import { sql, and, eq, ne, isNull, or, desc, asc } from 'drizzle-orm';
 import * as schema from './db/schema.ts';
 import type { Db } from './db/index.ts';
 
@@ -10,11 +10,26 @@ interface CategoryBreakdownItem {
   count: number;
 }
 
+interface TopExpense {
+  id: number;
+  description: string;
+  amountCents: number;
+  date: string;
+}
+
 interface DashboardData {
   totalExpenses: number;
   totalIncome: number;
   net: number;
   categoryBreakdown: CategoryBreakdownItem[];
+  topExpenses: TopExpense[];
+  uncategorizedCount: number;
+}
+
+interface TrendMonth {
+  month: string;
+  totalExpenses: number;
+  totalIncome: number;
 }
 
 export function getDashboardData(db: Db, month: string): DashboardData {
@@ -90,15 +105,53 @@ export function getDashboardData(db: Db, month: string): DashboardData {
   // Sort by absolute amount descending
   categoryBreakdown.sort((a, b) => Math.abs(b.totalCents) - Math.abs(a.totalCents));
 
+  // Top 5 expenses (most negative first), excluding Transfer
+  const topExpenses = db.select({
+    id: schema.transactions.id,
+    description: schema.transactions.description,
+    amountCents: schema.transactions.amountCents,
+    date: schema.transactions.date,
+  })
+    .from(schema.transactions)
+    .where(
+      and(
+        sql`${schema.transactions.date} LIKE ${monthPrefix}`,
+        sql`${schema.transactions.amountCents} < 0`,
+        or(
+          isNull(schema.transactions.categoryId),
+          ne(schema.transactions.categoryId, transferId),
+        ),
+      ),
+    )
+    .orderBy(asc(schema.transactions.amountCents))
+    .limit(5)
+    .all();
+
+  // Count uncategorized transactions in this month
+  const uncategorizedRows = db.select({
+    count: sql<number>`count(*)`,
+  })
+    .from(schema.transactions)
+    .where(
+      and(
+        sql`${schema.transactions.date} LIKE ${monthPrefix}`,
+        isNull(schema.transactions.categoryId),
+      ),
+    )
+    .all();
+  const uncategorizedCount = uncategorizedRows[0]?.count ?? 0;
+
   return {
     totalExpenses,
     totalIncome,
     net: totalExpenses + totalIncome,
     categoryBreakdown,
+    topExpenses,
+    uncategorizedCount,
   };
 }
 
-export function getAvailableMonths(db: Database): string[] {
+export function getAvailableMonths(db: Db): string[] {
   const rows = db.select({
     month: sql<string>`substr(${schema.transactions.date}, 1, 7)`,
   })
@@ -108,4 +161,16 @@ export function getAvailableMonths(db: Database): string[] {
     .all();
 
   return rows.map(r => r.month);
+}
+
+export function getTrendData(db: Db, monthCount: number): TrendMonth[] {
+  const months = getAvailableMonths(db).slice(0, monthCount).reverse();
+  return months.map(month => {
+    const data = getDashboardData(db, month);
+    return {
+      month,
+      totalExpenses: data.totalExpenses,
+      totalIncome: data.totalIncome,
+    };
+  });
 }

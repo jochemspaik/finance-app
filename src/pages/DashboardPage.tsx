@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import { BarChart, Bar, XAxis, YAxis, Cell } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, Cell, LineChart, Line, Legend, CartesianGrid } from 'recharts';
 import { formatEuro, formatEuroCompact } from '@/lib/format';
 
 interface CategoryBreakdown {
@@ -13,11 +15,32 @@ interface CategoryBreakdown {
   count: number;
 }
 
+interface TopExpense {
+  id: number;
+  description: string;
+  amountCents: number;
+  date: string;
+}
+
 interface DashboardData {
   totalExpenses: number;
   totalIncome: number;
   net: number;
   categoryBreakdown: CategoryBreakdown[];
+  topExpenses: TopExpense[];
+  uncategorizedCount: number;
+}
+
+interface TrendMonth {
+  month: string;
+  totalExpenses: number;
+  totalIncome: number;
+}
+
+function formatMonthShort(m: string): string {
+  const [year, month] = m.split('-');
+  const date = new Date(parseInt(year), parseInt(month) - 1);
+  return date.toLocaleDateString('nl-NL', { month: 'short' });
 }
 
 export default function DashboardPage() {
@@ -25,6 +48,8 @@ export default function DashboardPage() {
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState('overview');
+  const [trendData, setTrendData] = useState<TrendMonth[]>([]);
 
   useEffect(() => {
     fetch('/api/dashboard/months')
@@ -50,6 +75,14 @@ export default function DashboardPage() {
       .catch(() => setError('Dashboard data laden mislukt'));
   }, [selectedMonth]);
 
+  useEffect(() => {
+    if (activeTab !== 'trends') return;
+    fetch('/api/dashboard/trends?months=6')
+      .then(r => r.json())
+      .then(setTrendData)
+      .catch(() => {});
+  }, [activeTab]);
+
   const monthIdx = months.indexOf(selectedMonth);
 
   function formatMonth(m: string): string {
@@ -66,6 +99,22 @@ export default function DashboardPage() {
 
   const chartConfig: ChartConfig = {
     amount: { label: 'Bedrag' },
+  };
+
+  const trendChartData = trendData.map(t => ({
+    month: formatMonthShort(t.month),
+    uitgaven: Math.abs(t.totalExpenses) / 100,
+    inkomen: t.totalIncome / 100,
+    netto: (t.totalIncome + t.totalExpenses) / 100,
+  }));
+
+  const trendBarConfig: ChartConfig = {
+    uitgaven: { label: 'Uitgaven', color: '#f87171' },
+    inkomen: { label: 'Inkomen', color: '#34d399' },
+  };
+
+  const trendLineConfig: ChartConfig = {
+    netto: { label: 'Netto', color: '#60a5fa' },
   };
 
   return (
@@ -139,46 +188,177 @@ export default function DashboardPage() {
             </Card>
           </div>
 
-          {chartData.length > 0 && (
-            <Card className="p-5 border-border/50">
-              <h2 className="text-[13px] font-medium text-muted-foreground mb-4">Uitgaven per categorie</h2>
-              <ChartContainer config={chartConfig} className="h-[400px] w-full">
-                <BarChart
-                  data={chartData}
-                  layout="vertical"
-                  margin={{ left: 110, right: 30, top: 0, bottom: 0 }}
-                >
-                  <XAxis
-                    type="number"
-                    tickFormatter={(v: number) => formatEuroCompact(v * 100)}
-                    tick={{ fontSize: 11, fill: 'oklch(0.60 0.01 260)' }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    type="category"
-                    dataKey="name"
-                    width={100}
-                    tick={{ fontSize: 12, fill: 'oklch(0.75 0 0)' }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <ChartTooltip
-                    content={
-                      <ChartTooltipContent
-                        formatter={(value) => formatEuro(Number(value) * 100)}
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList>
+              <TabsTrigger value="overview">Overzicht</TabsTrigger>
+              <TabsTrigger value="trends">Trends</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="overview" className="space-y-4 mt-4">
+              {chartData.length > 0 && (
+                <Card className="p-5 border-border/50">
+                  <h2 className="text-[13px] font-medium text-muted-foreground mb-4">Uitgaven per categorie</h2>
+                  <ChartContainer config={chartConfig} className="h-[400px] w-full">
+                    <BarChart
+                      data={chartData}
+                      layout="vertical"
+                      margin={{ left: 110, right: 30, top: 0, bottom: 0 }}
+                    >
+                      <XAxis
+                        type="number"
+                        tickFormatter={(v: number) => formatEuroCompact(v * 100)}
+                        tick={{ fontSize: 11, fill: 'oklch(0.60 0.01 260)' }}
+                        axisLine={false}
+                        tickLine={false}
                       />
-                    }
-                  />
-                  <Bar dataKey="amount" radius={[0, 6, 6, 0]} barSize={20}>
-                    {chartData.map((entry, index) => (
-                      <Cell key={index} fill={entry.fill} fillOpacity={0.8} />
+                      <YAxis
+                        type="category"
+                        dataKey="name"
+                        width={100}
+                        tick={{ fontSize: 12, fill: 'oklch(0.75 0 0)' }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <ChartTooltip
+                        content={
+                          <ChartTooltipContent
+                            formatter={(value) => formatEuro(Number(value) * 100)}
+                          />
+                        }
+                      />
+                      <Bar dataKey="amount" radius={[0, 6, 6, 0]} barSize={20}>
+                        {chartData.map((entry, index) => (
+                          <Cell key={index} fill={entry.fill} fillOpacity={0.8} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ChartContainer>
+                </Card>
+              )}
+
+              {data.topExpenses.length > 0 && (
+                <Card className="p-5 border-border/50">
+                  <h2 className="text-[13px] font-medium text-muted-foreground mb-3">Top 5 uitgaven</h2>
+                  <div className="space-y-2">
+                    {data.topExpenses.map(tx => (
+                      <div key={tx.id} className="flex items-center justify-between">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13px] truncate">{tx.description}</p>
+                          <p className="text-[11px] text-muted-foreground">{tx.date}</p>
+                        </div>
+                        <p className="text-[13px] font-medium tabular-nums text-red-400 ml-4 shrink-0">
+                          {formatEuro(tx.amountCents)}
+                        </p>
+                      </div>
                     ))}
-                  </Bar>
-                </BarChart>
-              </ChartContainer>
-            </Card>
-          )}
+                  </div>
+                </Card>
+              )}
+
+              {data.uncategorizedCount > 0 && (
+                <Card className="p-5 border-border/50 border-amber-400/30">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-[13px] font-medium text-amber-400">
+                        {data.uncategorizedCount} ongecategoriseerde transactie{data.uncategorizedCount !== 1 ? 's' : ''}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                        Categoriseer ze voor een beter overzicht
+                      </p>
+                    </div>
+                    <Link
+                      to="/transactions"
+                      className="text-[13px] text-amber-400 hover:text-amber-300 font-medium"
+                    >
+                      Bekijken
+                    </Link>
+                  </div>
+                </Card>
+              )}
+            </TabsContent>
+
+            <TabsContent value="trends" className="space-y-4 mt-4">
+              {trendChartData.length > 0 ? (
+                <>
+                  <Card className="p-5 border-border/50">
+                    <h2 className="text-[13px] font-medium text-muted-foreground mb-4">Inkomen vs uitgaven</h2>
+                    <ChartContainer config={trendBarConfig} className="h-[300px] w-full">
+                      <BarChart
+                        data={trendChartData}
+                        margin={{ left: 10, right: 10, top: 10, bottom: 0 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
+                        <XAxis
+                          dataKey="month"
+                          tick={{ fontSize: 11, fill: 'oklch(0.60 0.01 260)' }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          tickFormatter={(v: number) => formatEuroCompact(v * 100)}
+                          tick={{ fontSize: 11, fill: 'oklch(0.60 0.01 260)' }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <ChartTooltip
+                          content={
+                            <ChartTooltipContent
+                              formatter={(value) => formatEuro(Number(value) * 100)}
+                            />
+                          }
+                        />
+                        <Legend
+                          wrapperStyle={{ fontSize: '11px' }}
+                        />
+                        <Bar dataKey="inkomen" fill="#34d399" fillOpacity={0.8} radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="uitgaven" fill="#f87171" fillOpacity={0.8} radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ChartContainer>
+                  </Card>
+
+                  <Card className="p-5 border-border/50">
+                    <h2 className="text-[13px] font-medium text-muted-foreground mb-4">Netto per maand</h2>
+                    <ChartContainer config={trendLineConfig} className="h-[250px] w-full">
+                      <LineChart
+                        data={trendChartData}
+                        margin={{ left: 10, right: 10, top: 10, bottom: 0 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
+                        <XAxis
+                          dataKey="month"
+                          tick={{ fontSize: 11, fill: 'oklch(0.60 0.01 260)' }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          tickFormatter={(v: number) => formatEuroCompact(v * 100)}
+                          tick={{ fontSize: 11, fill: 'oklch(0.60 0.01 260)' }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <ChartTooltip
+                          content={
+                            <ChartTooltipContent
+                              formatter={(value) => formatEuro(Number(value) * 100)}
+                            />
+                          }
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="netto"
+                          stroke="#60a5fa"
+                          strokeWidth={2}
+                          dot={{ fill: '#60a5fa', r: 4 }}
+                        />
+                      </LineChart>
+                    </ChartContainer>
+                  </Card>
+                </>
+              ) : (
+                <p className="text-[13px] text-muted-foreground">Laden...</p>
+              )}
+            </TabsContent>
+          </Tabs>
         </>
       )}
     </div>
