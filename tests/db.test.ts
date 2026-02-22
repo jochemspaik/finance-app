@@ -1,71 +1,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import Database from 'better-sqlite3';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
-import { count } from 'drizzle-orm';
+import { count, eq } from 'drizzle-orm';
 import * as schema from '../server/db/schema.ts';
-
-// Use a separate test DB to avoid interfering with dev data
-function createTestDb() {
-  const sqlite = new Database(':memory:');
-  sqlite.pragma('journal_mode = WAL');
-  sqlite.pragma('foreign_keys = ON');
-
-  sqlite.exec(`
-    CREATE TABLE categories (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      color TEXT,
-      created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
-    );
-
-    CREATE TABLE imports (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      filename TEXT NOT NULL,
-      source_format TEXT NOT NULL,
-      source_account TEXT NOT NULL,
-      rows_imported INTEGER NOT NULL,
-      rows_skipped INTEGER NOT NULL,
-      imported_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
-    );
-
-    CREATE TABLE transactions (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      date TEXT NOT NULL,
-      description TEXT NOT NULL,
-      amount_cents INTEGER NOT NULL,
-      currency TEXT NOT NULL DEFAULT 'EUR',
-      source_account TEXT NOT NULL,
-      category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
-      dedup_hash TEXT NOT NULL,
-      raw_data TEXT,
-      import_id INTEGER REFERENCES imports(id) ON DELETE SET NULL,
-      created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
-    );
-
-    CREATE UNIQUE INDEX transactions_dedup_hash_unique ON transactions(dedup_hash);
-    CREATE INDEX transactions_date_idx ON transactions(date);
-    CREATE INDEX transactions_source_account_idx ON transactions(source_account);
-    CREATE INDEX transactions_category_id_idx ON transactions(category_id);
-
-    CREATE TABLE categorization_rules (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      pattern TEXT NOT NULL,
-      match_type TEXT NOT NULL,
-      category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
-      source TEXT NOT NULL,
-      hit_count INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
-    );
-
-    CREATE UNIQUE INDEX rules_pattern_category_unique
-      ON categorization_rules(pattern, match_type, category_id);
-  `);
-
-  return drizzle({ client: sqlite, schema });
-}
+import { createTestDb, type TestDb } from './helpers/testDb.ts';
 
 describe('Database schema', () => {
-  let db: ReturnType<typeof createTestDb>;
+  let db: TestDb;
 
   beforeAll(() => {
     db = createTestDb();
@@ -121,12 +60,12 @@ describe('Database schema', () => {
 
     // Delete the category
     db.delete(schema.categories).where(
-      require('drizzle-orm').eq(schema.categories.id, catId)
+      eq(schema.categories.id, catId)
     ).run();
 
     // Transaction's category_id should be NULL
     const tx = db.select().from(schema.transactions).where(
-      require('drizzle-orm').eq(schema.transactions.dedupHash, 'hash-fk-test')
+      eq(schema.transactions.dedupHash, 'hash-fk-test')
     ).all();
     expect(tx[0].categoryId).toBeNull();
   });
@@ -144,11 +83,11 @@ describe('Database schema', () => {
 
     // Delete the category — rule should be cascade-deleted
     db.delete(schema.categories).where(
-      require('drizzle-orm').eq(schema.categories.id, catId)
+      eq(schema.categories.id, catId)
     ).run();
 
     const rules = db.select().from(schema.categorizationRules).where(
-      require('drizzle-orm').eq(schema.categorizationRules.pattern, 'test-pattern')
+      eq(schema.categorizationRules.pattern, 'test-pattern')
     ).all();
     expect(rules).toHaveLength(0);
   });

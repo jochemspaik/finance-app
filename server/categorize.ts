@@ -1,13 +1,18 @@
 import { eq, isNull, desc, sql } from 'drizzle-orm';
 import * as schema from './db/schema.ts';
-import type { Database } from './db/index.ts';
+import type { Db } from './db/index.ts';
 
-export function categorizeTransaction(db: Database, description: string): number | null {
-  const rules = db.select()
+export type Rule = typeof schema.categorizationRules.$inferSelect;
+
+export function loadRules(db: Database): Rule[] {
+  return db.select()
     .from(schema.categorizationRules)
     .orderBy(desc(schema.categorizationRules.hitCount))
     .all();
+}
 
+export function categorizeTransaction(db: Db, description: string, preloadedRules?: Rule[]): number | null {
+  const rules = preloadedRules ?? loadRules(db);
   const descLower = description.toLowerCase();
 
   for (const rule of rules) {
@@ -61,7 +66,7 @@ export function applyCategorizationRules(db: Database): void {
   }
 }
 
-export function createRuleFromCorrection(db: Database, pattern: string, categoryId: number): void {
+export function createRuleFromCorrection(db: Db, pattern: string, categoryId: number): void {
   try {
     db.insert(schema.categorizationRules).values({
       pattern: pattern.toLowerCase(),

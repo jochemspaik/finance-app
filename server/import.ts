@@ -1,8 +1,8 @@
 import { createHash } from 'crypto';
 import { eq } from 'drizzle-orm';
 import * as schema from './db/schema.ts';
-import { categorizeTransaction } from './categorize.ts';
-import type { Database } from './db/index.ts';
+import { categorizeTransaction, loadRules } from './categorize.ts';
+import type { Db } from './db/index.ts';
 import type { NormalizedTransaction } from '../src/lib/parsers/types.ts';
 
 interface ImportResult {
@@ -16,12 +16,15 @@ function hashDedup(input: string): string {
 }
 
 export function importTransactions(
-  db: Database,
+  db: Db,
   transactions: NormalizedTransaction[],
   filename: string,
   sourceFormat: string,
   sourceAccount: string,
 ): ImportResult {
+  // Load rules once before the transaction loop
+  const rules = loadRules(db);
+
   return db.transaction((tx) => {
     let imported = 0;
     let skipped = 0;
@@ -52,7 +55,7 @@ export function importTransactions(
           continue;
         }
 
-        const categoryId = categorizeTransaction(db, t.description);
+        const categoryId = categorizeTransaction(tx, t.description, rules);
 
         tx.insert(schema.transactions).values({
           date: t.date,

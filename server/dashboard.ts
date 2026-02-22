@@ -1,6 +1,6 @@
 import { sql, and, eq, ne, isNull, or, desc } from 'drizzle-orm';
 import * as schema from './db/schema.ts';
-import type { Database } from './db/index.ts';
+import type { Db } from './db/index.ts';
 
 interface CategoryBreakdownItem {
   categoryId: number | null;
@@ -17,7 +17,7 @@ interface DashboardData {
   categoryBreakdown: CategoryBreakdownItem[];
 }
 
-export function getDashboardData(db: Database, month: string): DashboardData {
+export function getDashboardData(db: Db, month: string): DashboardData {
   // Find the Transfer category ID to exclude
   const transferCat = db.select({ id: schema.categories.id })
     .from(schema.categories)

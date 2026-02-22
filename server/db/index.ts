@@ -2,12 +2,11 @@ import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import * as schema from './schema.ts';
 
-const sqlite = new Database('finance.db');
-sqlite.pragma('journal_mode = WAL');
-sqlite.pragma('foreign_keys = ON');
-
-// Create tables if they don't exist
-sqlite.exec(`
+/**
+ * Raw DDL shared between production DB and test helpers.
+ * Uses IF NOT EXISTS so it's safe to run on an existing DB.
+ */
+export const DDL = `
   CREATE TABLE IF NOT EXISTS categories (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -56,7 +55,12 @@ sqlite.exec(`
 
   CREATE UNIQUE INDEX IF NOT EXISTS rules_pattern_category_unique
     ON categorization_rules(pattern, match_type, category_id);
-`);
+`;
+
+const sqlite = new Database('finance.db');
+sqlite.pragma('journal_mode = WAL');
+sqlite.pragma('foreign_keys = ON');
+sqlite.exec(DDL);
 
 export const db = drizzle({ client: sqlite, schema });
-export type Database = typeof db;
+export type Db = typeof db;

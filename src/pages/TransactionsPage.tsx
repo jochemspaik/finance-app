@@ -24,16 +24,18 @@ export default function TransactionsPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [showUncategorizedOnly, setShowUncategorizedOnly] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/transactions')
-      .then(r => { if (!r.ok) throw new Error(`${r.status}`); return r.json(); })
-      .then(setTransactions)
-      .catch(() => { /* server unavailable */ });
-    fetch('/api/categories')
-      .then(r => { if (!r.ok) throw new Error(`${r.status}`); return r.json(); })
-      .then(setCategories)
-      .catch(() => { /* server unavailable */ });
+    Promise.all([
+      fetch('/api/transactions').then(r => { if (!r.ok) throw new Error(`${r.status}`); return r.json(); }),
+      fetch('/api/categories').then(r => { if (!r.ok) throw new Error(`${r.status}`); return r.json(); }),
+    ])
+      .then(([txs, cats]) => {
+        setTransactions(txs);
+        setCategories(cats);
+      })
+      .catch(() => setError('Kan geen verbinding maken met de server'));
   }, []);
 
   const filtered = showUncategorizedOnly
@@ -93,7 +95,9 @@ export default function TransactionsPage() {
         {transactions.length} transacties{filtered.length !== transactions.length ? ` (${filtered.length} getoond)` : ''}
       </p>
 
-      {transactions.length === 0 ? (
+      {error ? (
+        <p className="text-[13px] text-red-400">{error}</p>
+      ) : transactions.length === 0 ? (
         <p className="text-[13px] text-muted-foreground">Geen transacties. Importeer eerst een CSV-bestand.</p>
       ) : (
         <div className="overflow-x-auto">

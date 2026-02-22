@@ -53,7 +53,15 @@ app.post('/api/import', (req, res) => {
 
 // Get all transactions (newest first)
 app.get('/api/transactions', (_req, res) => {
-  const rows = db.select().from(transactions).orderBy(desc(transactions.date)).all();
+  const rows = db.select({
+    id: transactions.id,
+    date: transactions.date,
+    description: transactions.description,
+    amountCents: transactions.amountCents,
+    currency: transactions.currency,
+    sourceAccount: transactions.sourceAccount,
+    categoryId: transactions.categoryId,
+  }).from(transactions).orderBy(desc(transactions.date)).all();
   res.json(rows);
 });
 

@@ -24,6 +24,7 @@ export default function DashboardPage() {
   const [months, setMonths] = useState<string[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [data, setData] = useState<DashboardData | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch('/api/dashboard/months')
@@ -35,7 +36,7 @@ export default function DashboardPage() {
         setMonths(m);
         if (m.length > 0) setSelectedMonth(m[0]);
       })
-      .catch(() => { /* server unavailable — show empty state */ });
+      .catch(() => setError('Kan geen verbinding maken met de server'));
   }, []);
 
   useEffect(() => {
@@ -46,7 +47,7 @@ export default function DashboardPage() {
         return r.json();
       })
       .then(setData)
-      .catch(() => { /* server unavailable */ });
+      .catch(() => setError('Dashboard data laden mislukt'));
   }, [selectedMonth]);
 
   const monthIdx = months.indexOf(selectedMonth);
@@ -109,7 +110,9 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {!data ? (
+      {error ? (
+        <p className="text-[13px] text-red-400">{error}</p>
+      ) : !data ? (
         <p className="text-[13px] text-muted-foreground">
           {months.length === 0 ? 'Geen data. Importeer eerst transacties.' : 'Laden...'}
         </p>
