@@ -48,7 +48,6 @@ export function parseRevolut(csv: string): ParseResult {
         sourceAccount: 'revolut-holdings',
         dedupInput: `revolut:${row.ID}`,
         rawData: JSON.stringify(row),
-        counterpartyIban: row['Beneficiary IBAN'] || undefined,
       };
 
       transactions.push(tx);

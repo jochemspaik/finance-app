@@ -31,7 +31,6 @@ describe('parseRevolut', () => {
     const result = parseRevolut(input);
     expect(result.transactions).toHaveLength(1);
     expect(result.transactions[0].amountCents).toBe(250000);
-    expect(result.transactions[0].counterpartyIban).toBe('NL12BUNQ0123456789');
   });
 
   it('skips non-COMPLETED rows', () => {

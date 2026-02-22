@@ -33,20 +33,11 @@ describe('parseBunq', () => {
     expect(result.transactions[0].amountCents).toBe(80000);
   });
 
-  it('extracts counterparty IBAN', () => {
-    const input = csv([
-      '"2025-01-01","2025-01-01","-10,00","NL75BUNQ2097960790","NL12RABO0123456789","Test","Desc"',
-    ]);
-    const result = parseBunq(input);
-    expect(result.transactions[0].counterpartyIban).toBe('NL12RABO0123456789');
-  });
-
-  it('handles empty counterparty', () => {
+  it('handles empty name with description', () => {
     const input = csv([
       '"2025-01-01","2025-01-01","-5,00","NL75BUNQ2097960790","","","ATM withdrawal"',
     ]);
     const result = parseBunq(input);
-    expect(result.transactions[0].counterpartyIban).toBeUndefined();
     expect(result.transactions[0].description).toBe('ATM withdrawal');
   });
 

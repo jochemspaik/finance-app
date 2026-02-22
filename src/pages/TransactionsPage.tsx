@@ -26,8 +26,14 @@ export default function TransactionsPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
 
   useEffect(() => {
-    fetch('/api/transactions').then(r => r.json()).then(setTransactions);
-    fetch('/api/categories').then(r => r.json()).then(setCategories);
+    fetch('/api/transactions')
+      .then(r => { if (!r.ok) throw new Error(`${r.status}`); return r.json(); })
+      .then(setTransactions)
+      .catch(() => { /* server unavailable */ });
+    fetch('/api/categories')
+      .then(r => { if (!r.ok) throw new Error(`${r.status}`); return r.json(); })
+      .then(setCategories)
+      .catch(() => { /* server unavailable */ });
   }, []);
 
   const filtered = showUncategorizedOnly
@@ -39,19 +45,26 @@ export default function TransactionsPage() {
   async function assignCategory(txId: number, categoryId: number, description: string) {
     const rulePattern = description.toLowerCase();
 
-    await fetch(`/api/transactions/${txId}/category`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ categoryId, rulePattern }),
-    });
+    try {
+      const res = await fetch(`/api/transactions/${txId}/category`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ categoryId, rulePattern }),
+      });
 
-    setTransactions(prev =>
-      prev.map(t => t.id === txId ? { ...t, categoryId } : t)
-    );
-    setEditingId(null);
+      if (!res.ok) throw new Error(`${res.status}`);
 
-    const cat = categoryMap.get(categoryId);
-    toast.success(`Gecategoriseerd als "${cat?.name}"`);
+      setTransactions(prev =>
+        prev.map(t => t.id === txId ? { ...t, categoryId } : t)
+      );
+      setEditingId(null);
+
+      const cat = categoryMap.get(categoryId);
+      toast.success(`Gecategoriseerd als "${cat?.name}"`);
+    } catch {
+      toast.error('Categorie toewijzen mislukt');
+      setEditingId(null);
+    }
   }
 
   const uncategorizedCount = transactions.filter(t => t.categoryId === null).length;

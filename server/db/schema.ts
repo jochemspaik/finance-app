@@ -1,10 +1,9 @@
 import { sql } from 'drizzle-orm';
-import { sqliteTable, text, integer, uniqueIndex, index, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, uniqueIndex, index } from 'drizzle-orm/sqlite-core';
 
 export const categories = sqliteTable('categories', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   name: text('name').notNull(),
-  parentId: integer('parent_id').references((): AnySQLiteColumn => categories.id, { onDelete: 'set null' }),
   color: text('color'),
   createdAt: text('created_at').default(sql`(CURRENT_TIMESTAMP)`).notNull(),
 });
@@ -50,10 +49,3 @@ export const categorizationRules = sqliteTable('categorization_rules', {
   uniqueIndex('rules_pattern_category_unique').on(table.pattern, table.matchType, table.categoryId),
 ]);
 
-// Type helpers
-export type InsertTransaction = typeof transactions.$inferInsert;
-export type SelectTransaction = typeof transactions.$inferSelect;
-export type InsertCategory = typeof categories.$inferInsert;
-export type SelectCategory = typeof categories.$inferSelect;
-export type InsertCategorizationRule = typeof categorizationRules.$inferInsert;
-export type SelectCategorizationRule = typeof categorizationRules.$inferSelect;

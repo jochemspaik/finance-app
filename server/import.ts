@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { eq } from 'drizzle-orm';
 import * as schema from './db/schema.ts';
 import { categorizeTransaction } from './categorize.ts';
+import type { Database } from './db/index.ts';
 import type { NormalizedTransaction } from '../src/lib/parsers/types.ts';
 
 interface ImportResult {
@@ -15,71 +16,71 @@ function hashDedup(input: string): string {
 }
 
 export function importTransactions(
-  db: any,
+  db: Database,
   transactions: NormalizedTransaction[],
   filename: string,
   sourceFormat: string,
   sourceAccount: string,
 ): ImportResult {
-  let imported = 0;
-  let skipped = 0;
-  const errors: ImportResult['errors'] = [];
+  return db.transaction((tx) => {
+    let imported = 0;
+    let skipped = 0;
+    const errors: ImportResult['errors'] = [];
 
-  // Create import record first (outside transaction so we have the ID)
-  const importRecord = db.insert(schema.imports).values({
-    filename,
-    sourceFormat,
-    sourceAccount,
-    rowsImported: 0,
-    rowsSkipped: 0,
-  }).returning().all();
+    const importRecord = tx.insert(schema.imports).values({
+      filename,
+      sourceFormat,
+      sourceAccount,
+      rowsImported: 0,
+      rowsSkipped: 0,
+    }).returning().all();
 
-  const importId = importRecord[0].id;
+    const importId = importRecord[0].id;
 
-  for (let i = 0; i < transactions.length; i++) {
-    const tx = transactions[i];
-    const dedupHash = hashDedup(tx.dedupInput);
+    for (let i = 0; i < transactions.length; i++) {
+      const t = transactions[i];
+      const dedupHash = hashDedup(t.dedupInput);
 
-    try {
-      // Check if already exists
-      const existing = db.select({ id: schema.transactions.id })
-        .from(schema.transactions)
-        .where(eq(schema.transactions.dedupHash, dedupHash))
-        .all();
+      try {
+        const existing = tx.select({ id: schema.transactions.id })
+          .from(schema.transactions)
+          .where(eq(schema.transactions.dedupHash, dedupHash))
+          .all();
 
-      if (existing.length > 0) {
-        skipped++;
-        continue;
+        if (existing.length > 0) {
+          skipped++;
+          continue;
+        }
+
+        const categoryId = categorizeTransaction(db, t.description);
+
+        tx.insert(schema.transactions).values({
+          date: t.date,
+          description: t.description,
+          amountCents: t.amountCents,
+          currency: t.currency,
+          sourceAccount: t.sourceAccount,
+          categoryId,
+          dedupHash,
+          rawData: t.rawData,
+          importId,
+        }).run();
+
+        imported++;
+      } catch (err) {
+        errors.push({
+          row: i + 2,
+          message: err instanceof Error ? err.message : String(err),
+        });
       }
-
-      const categoryId = categorizeTransaction(db, tx.description);
-
-      db.insert(schema.transactions).values({
-        date: tx.date,
-        description: tx.description,
-        amountCents: tx.amountCents,
-        currency: tx.currency,
-        sourceAccount: tx.sourceAccount,
-        categoryId,
-        dedupHash,
-        rawData: tx.rawData,
-        importId,
-      }).run();
-
-      imported++;
-    } catch (err) {
-      errors.push({
-        row: i + 2,
-        message: err instanceof Error ? err.message : String(err),
-      });
     }
-  }
 
-  // Update import record with final counts
-  db.update(schema.imports)
-    .set({ rowsImported: imported, rowsSkipped: skipped })
-    .where(eq(schema.imports.id, importId))
-    .run();
+    // Update import record with final counts
+    tx.update(schema.imports)
+      .set({ rowsImported: imported, rowsSkipped: skipped })
+      .where(eq(schema.imports.id, importId))
+      .run();
 
-  return { imported, skipped, errors };
+    return { imported, skipped, errors };
+  });
 }

@@ -6,7 +6,6 @@ export interface NormalizedTransaction {
   sourceAccount: 'revolut-holdings' | 'bunq-prive';
   dedupInput: string;         // string that gets hashed for dedup
   rawData: string;            // JSON of original row
-  counterpartyIban?: string;  // for future transfer matching
 }
 
 export type CsvFormat = 'revolut' | 'bunq';

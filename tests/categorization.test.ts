@@ -60,6 +60,21 @@ describe('categorization engine', () => {
       expect(result).toBe(groceryCatId);
     });
 
+    it('increments hit_count when a rule matches', () => {
+      db.insert(schema.categorizationRules).values({
+        pattern: 'albert heijn',
+        matchType: 'contains',
+        categoryId: groceryCatId,
+        source: 'user_correction',
+        hitCount: 3,
+      }).run();
+
+      categorizeTransaction(db, 'Albert Heijn Purmerend');
+
+      const rules = db.select().from(schema.categorizationRules).all();
+      expect(rules[0].hitCount).toBe(4);
+    });
+
     it('is case-insensitive', () => {
       db.insert(schema.categorizationRules).values({
         pattern: 'lidl',

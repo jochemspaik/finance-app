@@ -7,7 +7,7 @@ import { categories, transactions } from './db/schema.ts';
 import { importTransactions } from './import.ts';
 import { createRuleFromCorrection } from './categorize.ts';
 import { getDashboardData, getAvailableMonths } from './dashboard.ts';
-import type { NormalizedTransaction } from '../src/lib/parsers/types.ts';
+
 
 const app = express();
 app.use(express.json({ limit: '10mb' }));
@@ -23,15 +23,27 @@ app.get('/api/health', (_req, res) => {
 
 // Import transactions
 app.post('/api/import', (req, res) => {
-  const { transactions: txs, filename, sourceFormat, sourceAccount } = req.body as {
-    transactions: NormalizedTransaction[];
-    filename: string;
-    sourceFormat: string;
-    sourceAccount: string;
-  };
+  const { transactions: txs, filename, sourceFormat, sourceAccount } = req.body ?? {};
 
   if (!txs || !Array.isArray(txs) || txs.length === 0) {
     res.status(400).json({ error: 'No transactions provided' });
+    return;
+  }
+
+  if (typeof filename !== 'string' || !filename) {
+    res.status(400).json({ error: 'filename is required' });
+    return;
+  }
+
+  const validFormats = ['revolut', 'bunq'];
+  if (!validFormats.includes(sourceFormat)) {
+    res.status(400).json({ error: `sourceFormat must be one of: ${validFormats.join(', ')}` });
+    return;
+  }
+
+  const validAccounts = ['revolut-holdings', 'bunq-prive'];
+  if (!validAccounts.includes(sourceAccount)) {
+    res.status(400).json({ error: `sourceAccount must be one of: ${validAccounts.join(', ')}` });
     return;
   }
 
@@ -54,13 +66,15 @@ app.get('/api/categories', (_req, res) => {
 // Update transaction category + create rule
 app.patch('/api/transactions/:id/category', (req, res) => {
   const id = parseInt(req.params.id, 10);
-  const { categoryId, rulePattern } = req.body as {
-    categoryId: number;
-    rulePattern: string;
-  };
+  if (isNaN(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid transaction ID' });
+    return;
+  }
 
-  if (!categoryId) {
-    res.status(400).json({ error: 'categoryId is required' });
+  const { categoryId, rulePattern } = req.body ?? {};
+
+  if (typeof categoryId !== 'number' || categoryId <= 0) {
+    res.status(400).json({ error: 'categoryId must be a positive number' });
     return;
   }
 
@@ -71,7 +85,7 @@ app.patch('/api/transactions/:id/category', (req, res) => {
     .run();
 
   // Create rule from the correction pattern
-  if (rulePattern) {
+  if (typeof rulePattern === 'string' && rulePattern.trim()) {
     createRuleFromCorrection(db, rulePattern, categoryId);
   }
 

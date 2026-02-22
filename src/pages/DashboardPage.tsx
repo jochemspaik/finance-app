@@ -27,18 +27,26 @@ export default function DashboardPage() {
 
   useEffect(() => {
     fetch('/api/dashboard/months')
-      .then(r => r.json())
+      .then(r => {
+        if (!r.ok) throw new Error(`${r.status}`);
+        return r.json();
+      })
       .then((m: string[]) => {
         setMonths(m);
         if (m.length > 0) setSelectedMonth(m[0]);
-      });
+      })
+      .catch(() => { /* server unavailable — show empty state */ });
   }, []);
 
   useEffect(() => {
     if (!selectedMonth) return;
     fetch(`/api/dashboard?month=${selectedMonth}`)
-      .then(r => r.json())
-      .then(setData);
+      .then(r => {
+        if (!r.ok) throw new Error(`${r.status}`);
+        return r.json();
+      })
+      .then(setData)
+      .catch(() => { /* server unavailable */ });
   }, [selectedMonth]);
 
   const monthIdx = months.indexOf(selectedMonth);

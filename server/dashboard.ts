@@ -1,5 +1,6 @@
 import { sql, and, eq, ne, isNull, or, desc } from 'drizzle-orm';
 import * as schema from './db/schema.ts';
+import type { Database } from './db/index.ts';
 
 interface CategoryBreakdownItem {
   categoryId: number | null;
@@ -16,7 +17,7 @@ interface DashboardData {
   categoryBreakdown: CategoryBreakdownItem[];
 }
 
-export function getDashboardData(db: any, month: string): DashboardData {
+export function getDashboardData(db: Database, month: string): DashboardData {
   // Find the Transfer category ID to exclude
   const transferCat = db.select({ id: schema.categories.id })
     .from(schema.categories)
@@ -67,8 +68,8 @@ export function getDashboardData(db: any, month: string): DashboardData {
 
   // Look up category names and colors
   const allCategories = db.select().from(schema.categories).all();
-  const catMap = new Map<number, { id: number; name: string; color: string | null }>(
-    allCategories.map((c: any) => [c.id, c]),
+  const catMap = new Map(
+    allCategories.map(c => [c.id, c] as const),
   );
 
   const categoryBreakdown: CategoryBreakdownItem[] = [];
@@ -97,7 +98,7 @@ export function getDashboardData(db: any, month: string): DashboardData {
   };
 }
 
-export function getAvailableMonths(db: any): string[] {
+export function getAvailableMonths(db: Database): string[] {
   const rows = db.select({
     month: sql<string>`substr(${schema.transactions.date}, 1, 7)`,
   })
@@ -106,5 +107,5 @@ export function getAvailableMonths(db: any): string[] {
     .orderBy(desc(sql`substr(${schema.transactions.date}, 1, 7)`))
     .all();
 
-  return rows.map((r: any) => r.month);
+  return rows.map(r => r.month);
 }

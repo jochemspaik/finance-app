@@ -51,7 +51,6 @@ export function parseBunq(csv: string): ParseResult {
         sourceAccount: 'bunq-prive',
         dedupInput: `bunq:${row.Date}:${amount}:${counterparty}:${row.Name || ''}`,
         rawData: JSON.stringify(row),
-        counterpartyIban: counterparty || undefined,
       };
 
       transactions.push(tx);

@@ -11,7 +11,6 @@ sqlite.exec(`
   CREATE TABLE IF NOT EXISTS categories (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
-    parent_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
     color TEXT,
     created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
   );
@@ -60,3 +59,4 @@ sqlite.exec(`
 `);
 
 export const db = drizzle({ client: sqlite, schema });
+export type Database = typeof db;

@@ -11,7 +11,6 @@ export function createTestDb() {
     CREATE TABLE categories (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
-      parent_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
       color TEXT,
       created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
     );

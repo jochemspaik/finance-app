@@ -1,7 +1,8 @@
 import { eq, isNull, desc, sql } from 'drizzle-orm';
 import * as schema from './db/schema.ts';
+import type { Database } from './db/index.ts';
 
-export function categorizeTransaction(db: any, description: string): number | null {
+export function categorizeTransaction(db: Database, description: string): number | null {
   const rules = db.select()
     .from(schema.categorizationRules)
     .orderBy(desc(schema.categorizationRules.hitCount))
@@ -11,6 +12,12 @@ export function categorizeTransaction(db: any, description: string): number | nu
 
   for (const rule of rules) {
     if (descLower.includes(rule.pattern.toLowerCase())) {
+      // Increment hit count
+      db.update(schema.categorizationRules)
+        .set({ hitCount: sql`${schema.categorizationRules.hitCount} + 1` })
+        .where(eq(schema.categorizationRules.id, rule.id))
+        .run();
+
       return rule.categoryId;
     }
   }
@@ -18,7 +25,7 @@ export function categorizeTransaction(db: any, description: string): number | nu
   return null;
 }
 
-export function applyCategorizationRules(db: any): void {
+export function applyCategorizationRules(db: Database): void {
   // Get uncategorized transactions
   const uncategorized = db.select()
     .from(schema.transactions)
@@ -54,7 +61,7 @@ export function applyCategorizationRules(db: any): void {
   }
 }
 
-export function createRuleFromCorrection(db: any, pattern: string, categoryId: number): void {
+export function createRuleFromCorrection(db: Database, pattern: string, categoryId: number): void {
   try {
     db.insert(schema.categorizationRules).values({
       pattern: pattern.toLowerCase(),
