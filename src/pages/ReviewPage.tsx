@@ -42,6 +42,12 @@ export default function ReviewPage() {
   }, [decisions]);
 
   useEffect(() => {
+    // Invalidate stale cache (e.g. missing date field from older fetch)
+    if (cachedSuggestions && cachedSuggestions.length > 0 && !cachedSuggestions[0].date) {
+      cachedSuggestions = null;
+      cachedDecisions = null;
+    }
+
     // If we have cached suggestions, just fetch categories
     if (cachedSuggestions && cachedSuggestions.length > 0) {
       fetch('/api/categories')
