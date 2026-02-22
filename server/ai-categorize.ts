@@ -8,6 +8,7 @@ import { loadRules, createRuleFromCorrection } from './categorize.ts';
 
 export interface AiSuggestion {
   transactionId: number;
+  date: string;
   description: string;
   amountCents: number;
   suggestedCategoryId: number | null;
@@ -16,6 +17,7 @@ export interface AiSuggestion {
 
 export interface PromptTransaction {
   id: number;
+  date: string;
   description: string;
   amountCents: number;
 }
@@ -96,6 +98,7 @@ export function parseResponse(
 
     return {
       transactionId: tx.id,
+      date: tx.date,
       description: tx.description,
       amountCents: tx.amountCents,
       suggestedCategoryId,
@@ -151,6 +154,7 @@ export async function aiCategorizeUncategorized(db: Db): Promise<AiSuggestion[]>
   // Get uncategorized transactions
   const uncategorized = db.select({
     id: schema.transactions.id,
+    date: schema.transactions.date,
     description: schema.transactions.description,
     amountCents: schema.transactions.amountCents,
   })
@@ -186,16 +190,13 @@ export async function aiCategorizeUncategorized(db: Db): Promise<AiSuggestion[]>
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const response: any = await client.messages.create({
-        model: 'claude-sonnet-4-20250514',
+        model: 'claude-haiku-4-5-20251001',
         max_tokens: 4096,
         system,
         messages: [{ role: 'user', content: user }],
-        betas: ['structured-outputs-2025-11-13'],
-        output_format: {
-          type: 'json_schema',
-          json_schema: {
-            name: 'categorization_result',
-            strict: true,
+        output_config: {
+          format: {
+            type: 'json_schema',
             schema: {
               type: 'object',
               properties: {
@@ -225,6 +226,7 @@ export async function aiCategorizeUncategorized(db: Db): Promise<AiSuggestion[]>
         // No text in response — return nulls for this batch
         allSuggestions.push(...batch.map(tx => ({
           transactionId: tx.id,
+          date: tx.date,
           description: tx.description,
           amountCents: tx.amountCents,
           suggestedCategoryId: null,

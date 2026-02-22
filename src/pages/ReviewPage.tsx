@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -6,6 +6,7 @@ import { formatEuro } from '@/lib/format';
 
 interface AiSuggestion {
   transactionId: number;
+  date: string;
   description: string;
   amountCents: number;
   suggestedCategoryId: number | null;
@@ -18,16 +19,38 @@ interface Category {
   color: string | null;
 }
 
+// Cache suggestions in memory so navigating away doesn't lose state
+let cachedSuggestions: AiSuggestion[] | null = null;
+let cachedDecisions: Map<number, number> | null = null;
+
 export default function ReviewPage() {
   const navigate = useNavigate();
-  const [suggestions, setSuggestions] = useState<AiSuggestion[]>([]);
-  const [decisions, setDecisions] = useState<Map<number, number>>(new Map());
+  const [suggestions, setSuggestions] = useState<AiSuggestion[]>(cachedSuggestions ?? []);
+  const [decisions, setDecisions] = useState<Map<number, number>>(cachedDecisions ?? new Map());
   const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedSuggestions);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Persist to module-level cache on every change
   useEffect(() => {
+    if (suggestions.length > 0) cachedSuggestions = suggestions;
+  }, [suggestions]);
+
+  useEffect(() => {
+    if (decisions.size > 0) cachedDecisions = decisions;
+  }, [decisions]);
+
+  useEffect(() => {
+    // If we have cached suggestions, just fetch categories
+    if (cachedSuggestions && cachedSuggestions.length > 0) {
+      fetch('/api/categories')
+        .then(r => { if (!r.ok) throw new Error(`${r.status}`); return r.json(); })
+        .then(setCategories)
+        .catch(err => setError(err.message));
+      return;
+    }
+
     Promise.all([
       fetch('/api/categorize/ai', { method: 'POST' }).then(r => {
         if (!r.ok) throw new Error(r.status === 503 ? 'API key niet geconfigureerd' : `${r.status}`);
@@ -39,18 +62,12 @@ export default function ReviewPage() {
       }),
     ])
       .then(([{ suggestions: sugs }, cats]) => {
-        // Sort: uncertain (null) at top, then AI suggestions
-        const sorted = [...sugs].sort((a: AiSuggestion, b: AiSuggestion) => {
-          if (a.suggestedCategoryId === null && b.suggestedCategoryId !== null) return -1;
-          if (a.suggestedCategoryId !== null && b.suggestedCategoryId === null) return 1;
-          return 0;
-        });
-        setSuggestions(sorted);
+        setSuggestions(sugs);
         setCategories(cats);
 
         // Pre-populate decisions with AI suggestions
         const initial = new Map<number, number>();
-        for (const s of sorted) {
+        for (const s of sugs) {
           if (s.suggestedCategoryId !== null) {
             initial.set(s.transactionId, s.suggestedCategoryId);
           }
@@ -60,6 +77,31 @@ export default function ReviewPage() {
       .catch(err => setError(err.message || 'Kan AI categorisatie niet laden'))
       .finally(() => setLoading(false));
   }, []);
+
+  // Group suggestions by their resolved category name (sorted alphabetically)
+  const categoryMap = new Map(categories.map(c => [c.id, c]));
+
+  const grouped = useCallback(() => {
+    const groups = new Map<string, AiSuggestion[]>();
+
+    for (const s of suggestions) {
+      const catId = decisions.get(s.transactionId) ?? s.suggestedCategoryId;
+      const catName = catId ? (categoryMap.get(catId)?.name ?? 'Onbekend') : 'Niet gecategoriseerd';
+
+      const group = groups.get(catName) ?? [];
+      group.push(s);
+      groups.set(catName, group);
+    }
+
+    // Sort: "Niet gecategoriseerd" first, then alphabetical
+    const entries = [...groups.entries()].sort(([a], [b]) => {
+      if (a === 'Niet gecategoriseerd') return -1;
+      if (b === 'Niet gecategoriseerd') return 1;
+      return a.localeCompare(b, 'nl');
+    });
+
+    return entries;
+  }, [suggestions, decisions, categoryMap])();
 
   function acceptAll() {
     const updated = new Map(decisions);
@@ -107,6 +149,11 @@ export default function ReviewPage() {
 
       const { applied } = await res.json();
       toast.success(`${applied} transacties gecategoriseerd`);
+
+      // Clear cache after successful save
+      cachedSuggestions = null;
+      cachedDecisions = null;
+
       navigate('/transactions');
     } catch {
       toast.error('Opslaan mislukt');
@@ -174,61 +221,74 @@ export default function ReviewPage() {
         </div>
       </div>
       <p className="text-[13px] text-muted-foreground mb-6">
-        Controleer de AI suggesties en pas aan waar nodig.
+        Controleer de AI suggesties en pas aan waar nodig. Gegroepeerd per categorie.
       </p>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-[13px]">
-          <thead>
-            <tr className="border-b border-border/50">
-              <th className="py-2 pr-4 font-medium text-muted-foreground text-left text-[11px] uppercase tracking-wider">Datum</th>
-              <th className="py-2 pr-4 font-medium text-muted-foreground text-left text-[11px] uppercase tracking-wider">Omschrijving</th>
-              <th className="py-2 pr-4 font-medium text-muted-foreground text-right text-[11px] uppercase tracking-wider">Bedrag</th>
-              <th className="py-2 font-medium text-muted-foreground text-left text-[11px] uppercase tracking-wider">Categorie</th>
-            </tr>
-          </thead>
-          <tbody>
-            {suggestions.map(s => {
-              const selectedCatId = decisions.get(s.transactionId);
-              const isUncertain = s.suggestedCategoryId === null && !selectedCatId;
+      {grouped.map(([categoryName, items]) => {
+        const cat = categories.find(c => c.name === categoryName);
+        const isUncategorized = categoryName === 'Niet gecategoriseerd';
 
-              return (
-                <tr
-                  key={s.transactionId}
-                  className={`border-b border-border/30 transition-colors ${
-                    isUncertain ? 'bg-yellow-500/5' : 'hover:bg-accent/30'
-                  }`}
-                >
-                  <td className="py-2.5 pr-4 tabular-nums text-muted-foreground whitespace-nowrap">
-                    {/* We don't have the date in suggestions, show description context */}
-                  </td>
-                  <td className="py-2.5 pr-4 max-w-xs truncate">{s.description}</td>
-                  <td className={`py-2.5 pr-4 text-right tabular-nums ${
-                    s.amountCents >= 0 ? 'text-emerald-400' : ''
-                  }`}>
-                    {formatEuro(s.amountCents)}
-                  </td>
-                  <td className="py-2.5">
-                    <select
-                      className="text-[13px] border border-border/50 rounded-lg px-2 py-1 bg-card text-foreground w-full max-w-[200px]"
-                      value={selectedCatId ?? ''}
-                      onChange={e => {
-                        const catId = parseInt(e.target.value, 10);
-                        if (catId) setDecision(s.transactionId, catId);
-                      }}
-                    >
-                      <option value="" disabled>Kies categorie...</option>
-                      {categories.map(c => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                    </select>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+        return (
+          <div key={categoryName} className="mb-6">
+            <div className="flex items-center gap-2 mb-2">
+              {cat?.color && (
+                <span
+                  className="w-2.5 h-2.5 rounded-full"
+                  style={{ backgroundColor: cat.color }}
+                />
+              )}
+              <h2 className={`text-[13px] font-medium ${isUncategorized ? 'text-amber-400' : ''}`}>
+                {categoryName}
+              </h2>
+              <span className="text-[11px] text-muted-foreground">({items.length})</span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-[13px]">
+                <tbody>
+                  {items.map(s => {
+                    const selectedCatId = decisions.get(s.transactionId);
+
+                    return (
+                      <tr
+                        key={s.transactionId}
+                        className={`border-b border-border/20 transition-colors ${
+                          isUncategorized && !selectedCatId ? 'bg-yellow-500/5' : 'hover:bg-accent/30'
+                        }`}
+                      >
+                        <td className="py-2 pr-4 tabular-nums text-muted-foreground whitespace-nowrap w-24">
+                          {s.date}
+                        </td>
+                        <td className="py-2 pr-4 max-w-xs truncate">{s.description}</td>
+                        <td className={`py-2 pr-4 text-right tabular-nums whitespace-nowrap w-28 ${
+                          s.amountCents >= 0 ? 'text-emerald-400' : ''
+                        }`}>
+                          {formatEuro(s.amountCents)}
+                        </td>
+                        <td className="py-2 w-48">
+                          <select
+                            className="text-[13px] border border-border/50 rounded-lg px-2 py-1 bg-card text-foreground w-full"
+                            value={selectedCatId ?? ''}
+                            onChange={e => {
+                              const catId = parseInt(e.target.value, 10);
+                              if (catId) setDecision(s.transactionId, catId);
+                            }}
+                          >
+                            <option value="" disabled>Kies categorie...</option>
+                            {categories.map(c => (
+                              <option key={c.id} value={c.id}>{c.name}</option>
+                            ))}
+                          </select>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
