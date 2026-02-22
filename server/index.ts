@@ -72,6 +72,30 @@ app.get('/api/categories', (_req, res) => {
   res.json(rows);
 });
 
+// Create a new category
+app.post('/api/categories', (req, res) => {
+  const { name, color } = req.body ?? {};
+
+  if (typeof name !== 'string' || !name.trim()) {
+    res.status(400).json({ error: 'name is required' });
+    return;
+  }
+
+  // Check for duplicate
+  const existing = db.select().from(categories).where(eq(categories.name, name.trim())).all();
+  if (existing.length > 0) {
+    res.status(409).json({ error: 'Category already exists', category: existing[0] });
+    return;
+  }
+
+  const result = db.insert(categories).values({
+    name: name.trim(),
+    color: typeof color === 'string' ? color : null,
+  }).returning().get();
+
+  res.status(201).json(result);
+});
+
 // Update transaction category + create rule
 app.patch('/api/transactions/:id/category', (req, res) => {
   const id = parseInt(req.params.id, 10);

@@ -128,6 +128,23 @@ export default function ReviewPage() {
     });
   }
 
+  async function addCategory(name: string) {
+    const res = await fetch('/api/categories', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Mislukt' }));
+      toast.error(err.error ?? 'Categorie toevoegen mislukt');
+      return null;
+    }
+    const cat: Category = await res.json();
+    setCategories(prev => [...prev, cat]);
+    toast.success(`Categorie "${cat.name}" toegevoegd`);
+    return cat;
+  }
+
   async function save() {
     const toApply = Array.from(decisions.entries()).map(([transactionId, categoryId]) => {
       const suggestion = suggestions.find(s => s.transactionId === transactionId);
@@ -275,7 +292,14 @@ export default function ReviewPage() {
                           <select
                             className="text-[13px] border border-border/50 rounded-lg px-2 py-1 bg-card text-foreground w-full"
                             value={selectedCatId ?? ''}
-                            onChange={e => {
+                            onChange={async e => {
+                              if (e.target.value === '__new__') {
+                                const name = prompt('Naam nieuwe categorie:');
+                                if (!name?.trim()) return;
+                                const cat = await addCategory(name.trim());
+                                if (cat) setDecision(s.transactionId, cat.id);
+                                return;
+                              }
                               const catId = parseInt(e.target.value, 10);
                               if (catId) setDecision(s.transactionId, catId);
                             }}
@@ -284,6 +308,7 @@ export default function ReviewPage() {
                             {categories.map(c => (
                               <option key={c.id} value={c.id}>{c.name}</option>
                             ))}
+                            <option value="__new__">+ Nieuwe categorie...</option>
                           </select>
                         </td>
                       </tr>
