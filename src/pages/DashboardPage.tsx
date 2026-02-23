@@ -43,16 +43,33 @@ function formatMonthShort(m: string): string {
   return date.toLocaleDateString('nl-NL', { month: 'short' });
 }
 
+const ACCOUNT_LABELS: Record<string, string> = {
+  'revolut-holdings': 'Revolut',
+  'bunq-prive': 'Bunq',
+};
+
 export default function DashboardPage() {
   const [months, setMonths] = useState<string[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<string>('');
+  const [accounts, setAccounts] = useState<string[]>([]);
+  const [selectedAccount, setSelectedAccount] = useState<string>('');
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('overview');
   const [trendData, setTrendData] = useState<TrendMonth[]>([]);
 
+  const accountParam = selectedAccount ? `&account=${selectedAccount}` : '';
+
   useEffect(() => {
-    fetch('/api/dashboard/months')
+    fetch('/api/accounts')
+      .then(r => r.json())
+      .then(setAccounts)
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const q = selectedAccount ? `?account=${selectedAccount}` : '';
+    fetch(`/api/dashboard/months${q}`)
       .then(r => {
         if (!r.ok) throw new Error(`${r.status}`);
         return r.json();
@@ -62,26 +79,26 @@ export default function DashboardPage() {
         if (m.length > 0) setSelectedMonth(m[0]);
       })
       .catch(() => setError('Kan geen verbinding maken met de server'));
-  }, []);
+  }, [selectedAccount]);
 
   useEffect(() => {
     if (!selectedMonth) return;
-    fetch(`/api/dashboard?month=${selectedMonth}`)
+    fetch(`/api/dashboard?month=${selectedMonth}${accountParam}`)
       .then(r => {
         if (!r.ok) throw new Error(`${r.status}`);
         return r.json();
       })
       .then(setData)
       .catch(() => setError('Dashboard data laden mislukt'));
-  }, [selectedMonth]);
+  }, [selectedMonth, accountParam]);
 
   useEffect(() => {
     if (activeTab !== 'trends') return;
-    fetch('/api/dashboard/trends?months=6')
+    fetch(`/api/dashboard/trends?months=6${accountParam}`)
       .then(r => r.json())
       .then(setTrendData)
       .catch(() => {});
-  }, [activeTab]);
+  }, [activeTab, accountParam]);
 
   const monthIdx = months.indexOf(selectedMonth);
 
@@ -127,7 +144,20 @@ export default function DashboardPage() {
           )}
         </div>
         {months.length > 0 && (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-3">
+            {accounts.length > 1 && (
+              <select
+                className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1 bg-card text-foreground"
+                value={selectedAccount}
+                onChange={e => setSelectedAccount(e.target.value)}
+              >
+                <option value="">Alle rekeningen</option>
+                {accounts.map(a => (
+                  <option key={a} value={a}>{ACCOUNT_LABELS[a] ?? a}</option>
+                ))}
+              </select>
+            )}
+            <div className="flex items-center gap-1">
             <Button
               variant="ghost"
               size="sm"
@@ -155,6 +185,7 @@ export default function DashboardPage() {
             >
               &rarr;
             </Button>
+            </div>
           </div>
         )}
       </div>

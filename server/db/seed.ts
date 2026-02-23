@@ -1,6 +1,6 @@
 import { db } from './index.ts';
 import { categories } from './schema.ts';
-import { count } from 'drizzle-orm';
+import { eq, isNull } from 'drizzle-orm';
 
 const DEFAULT_CATEGORIES = [
   // Persoonlijk
@@ -31,12 +31,26 @@ export function seedCategories() {
   const existingNames = new Set(existing.map(c => c.name));
 
   const toAdd = DEFAULT_CATEGORIES.filter(c => !existingNames.has(c.name));
-  if (toAdd.length === 0) return;
-
   for (const cat of toAdd) {
     db.insert(categories).values(cat).run();
   }
-  console.log(`Seeded ${toAdd.length} new categories (${existing.length} already existed)`);
+  if (toAdd.length > 0) {
+    console.log(`Seeded ${toAdd.length} new categories (${existing.length} already existed)`);
+  }
+
+  // Fix categories without a color
+  const colorless = db.select({ id: categories.id })
+    .from(categories)
+    .where(isNull(categories.color))
+    .all();
+  const fallbackColors = ['#f472b6', '#fb923c', '#a78bfa', '#34d399', '#60a5fa', '#fbbf24', '#e879f9', '#2dd4bf'];
+  for (const cat of colorless) {
+    const color = fallbackColors[cat.id % fallbackColors.length];
+    db.update(categories).set({ color }).where(eq(categories.id, cat.id)).run();
+  }
+  if (colorless.length > 0) {
+    console.log(`Assigned colors to ${colorless.length} categories`);
+  }
 }
 
 // Allow running directly: tsx server/db/seed.ts

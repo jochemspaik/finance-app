@@ -2,11 +2,11 @@ import express from 'express';
 import path from 'path';
 import { db } from './db/index.ts';
 import { seedCategories } from './db/seed.ts';
-import { eq, desc } from 'drizzle-orm';
-import { categories, transactions } from './db/schema.ts';
+import { eq, desc, sql } from 'drizzle-orm';
+import { categories, transactions, imports } from './db/schema.ts';
 import { importTransactions } from './import.ts';
 import { createRuleFromCorrection } from './categorize.ts';
-import { getDashboardData, getAvailableMonths, getTrendData } from './dashboard.ts';
+import { getDashboardData, getAvailableMonths, getAvailableAccounts, getTrendData } from './dashboard.ts';
 import { aiCategorizeUncategorized, applyAiDecisions, validateDecisions, aiAvailable } from './ai-categorize.ts';
 
 
@@ -88,9 +88,13 @@ app.post('/api/categories', (req, res) => {
     return;
   }
 
+  // Generate a random pleasant color if none provided
+  const defaultColors = ['#f472b6', '#fb923c', '#a78bfa', '#34d399', '#60a5fa', '#fbbf24', '#e879f9', '#2dd4bf'];
+  const fallbackColor = defaultColors[Math.floor(Math.random() * defaultColors.length)];
+
   const result = db.insert(categories).values({
     name: name.trim(),
-    color: typeof color === 'string' ? color : null,
+    color: typeof color === 'string' ? color : fallbackColor,
   }).returning().get();
 
   res.status(201).json(result);
@@ -154,25 +158,62 @@ app.post('/api/categorize/apply', (req, res) => {
   res.json({ applied });
 });
 
+// Accounts
+app.get('/api/accounts', (_req, res) => {
+  const accounts = getAvailableAccounts(db);
+  res.json(accounts);
+});
+
+app.delete('/api/accounts/:account', (req, res) => {
+  const account = req.params.account;
+
+  // Count transactions for this account
+  const countRows = db.select({ count: sql<number>`count(*)` })
+    .from(transactions)
+    .where(eq(transactions.sourceAccount, account))
+    .all();
+  const txCount = countRows[0]?.count ?? 0;
+
+  if (txCount === 0) {
+    res.status(404).json({ error: 'Account niet gevonden' });
+    return;
+  }
+
+  // Delete all transactions for this account
+  db.delete(transactions)
+    .where(eq(transactions.sourceAccount, account))
+    .run();
+
+  // Delete imports for this account
+  db.delete(imports)
+    .where(eq(imports.sourceAccount, account))
+    .run();
+
+  res.json({ deleted: txCount, account });
+});
+
 // Dashboard data
-app.get('/api/dashboard/months', (_req, res) => {
-  const months = getAvailableMonths(db);
+app.get('/api/dashboard/months', (req, res) => {
+  const account = req.query.account as string | undefined;
+  const months = getAvailableMonths(db, account);
   res.json(months);
 });
 
 app.get('/api/dashboard', (req, res) => {
   const month = req.query.month as string;
+  const account = req.query.account as string | undefined;
   if (!month || !/^\d{4}-\d{2}$/.test(month)) {
     res.status(400).json({ error: 'month query param required (YYYY-MM)' });
     return;
   }
-  const data = getDashboardData(db, month);
+  const data = getDashboardData(db, month, account);
   res.json(data);
 });
 
 app.get('/api/dashboard/trends', (req, res) => {
   const monthCount = parseInt(req.query.months as string) || 6;
-  const data = getTrendData(db, monthCount);
+  const account = req.query.account as string | undefined;
+  const data = getTrendData(db, monthCount, account);
   res.json(data);
 });
 
