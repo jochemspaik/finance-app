@@ -54,6 +54,7 @@ export default function DashboardPage() {
   const [accounts, setAccounts] = useState<string[]>([]);
   const [selectedAccount, setSelectedAccount] = useState<string>('');
   const [data, setData] = useState<DashboardData | null>(null);
+  const [prevData, setPrevData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('overview');
   const [trendData, setTrendData] = useState<TrendMonth[]>([]);
@@ -92,6 +93,24 @@ export default function DashboardPage() {
       .catch(() => setError('Dashboard data laden mislukt'));
   }, [selectedMonth, accountParam]);
 
+  const monthIdx = months.indexOf(selectedMonth);
+
+  // Fetch previous month for KPI delta comparison
+  useEffect(() => {
+    const prevMonth = monthIdx >= 0 && monthIdx < months.length - 1 ? months[monthIdx + 1] : null;
+    if (!prevMonth) {
+      setPrevData(null);
+      return;
+    }
+    fetch(`/api/dashboard?month=${prevMonth}${accountParam}`)
+      .then(r => {
+        if (!r.ok) throw new Error(`${r.status}`);
+        return r.json();
+      })
+      .then(setPrevData)
+      .catch(() => setPrevData(null));
+  }, [selectedMonth, accountParam, monthIdx, months]);
+
   useEffect(() => {
     if (activeTab !== 'trends') return;
     fetch(`/api/dashboard/trends?months=6${accountParam}`)
@@ -100,12 +119,17 @@ export default function DashboardPage() {
       .catch(() => {});
   }, [activeTab, accountParam]);
 
-  const monthIdx = months.indexOf(selectedMonth);
-
   function formatMonth(m: string): string {
     const [year, month] = m.split('-');
     const date = new Date(parseInt(year), parseInt(month) - 1);
     return date.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
+  }
+
+  function deltaLabel(current: number, previous: number | undefined): string | null {
+    if (previous === undefined || previous === 0) return null;
+    const pct = Math.round(((current - previous) / Math.abs(previous)) * 100);
+    if (pct === 0) return null;
+    return `${pct > 0 ? '+' : ''}${pct}%`;
   }
 
   const chartData = data?.categoryBreakdown.map(c => ({
@@ -204,18 +228,37 @@ export default function DashboardPage() {
               <p className="text-lg font-semibold tabular-nums text-red-400">
                 {formatEuro(data.totalExpenses)}
               </p>
+              {(() => {
+                const d = deltaLabel(Math.abs(data.totalExpenses), prevData ? Math.abs(prevData.totalExpenses) : undefined);
+                if (!d) return null;
+                // For expenses: increase is bad (red), decrease is good (green)
+                const isUp = d.startsWith('+');
+                return <p className={`text-[11px] tabular-nums mt-0.5 ${isUp ? 'text-red-400/70' : 'text-emerald-400/70'}`}>{d} vs vorige maand</p>;
+              })()}
             </Card>
             <Card className="p-4 border-border/50">
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Inkomen</p>
               <p className="text-lg font-semibold tabular-nums text-emerald-400">
                 {formatEuro(data.totalIncome)}
               </p>
+              {(() => {
+                const d = deltaLabel(data.totalIncome, prevData?.totalIncome);
+                if (!d) return null;
+                const isUp = d.startsWith('+');
+                return <p className={`text-[11px] tabular-nums mt-0.5 ${isUp ? 'text-emerald-400/70' : 'text-red-400/70'}`}>{d} vs vorige maand</p>;
+              })()}
             </Card>
             <Card className="p-4 border-border/50">
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Netto</p>
               <p className={`text-lg font-semibold tabular-nums ${data.net >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                 {formatEuro(data.net)}
               </p>
+              {(() => {
+                const d = deltaLabel(data.net, prevData?.net);
+                if (!d) return null;
+                const isUp = d.startsWith('+');
+                return <p className={`text-[11px] tabular-nums mt-0.5 ${isUp ? 'text-emerald-400/70' : 'text-red-400/70'}`}>{d} vs vorige maand</p>;
+              })()}
             </Card>
           </div>
 
@@ -298,10 +341,10 @@ export default function DashboardPage() {
                       </p>
                     </div>
                     <Link
-                      to="/transactions"
+                      to="/review"
                       className="text-[13px] text-amber-400 hover:text-amber-300 font-medium"
                     >
-                      Bekijken
+                      Categoriseer met AI
                     </Link>
                   </div>
                 </Card>

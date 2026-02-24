@@ -98,7 +98,7 @@ export function getDashboardData(db: Db, month: string, account?: string): Dashb
     const cat = catId !== null ? catMap.get(catId) : null;
     categoryBreakdown.push({
       categoryId: catId,
-      name: cat ? cat.name : 'Uncategorized',
+      name: cat ? cat.name : 'Ongecategoriseerd',
       color: cat?.color || '#9ca3af',
       totalCents: group.totalCents,
       count: group.count,
