@@ -15,7 +15,7 @@ vi.mock('@/lib/parsers', () => ({
   detectFormat: vi.fn((text: string) => {
     if (text.includes('REVOLUT')) return 'revolut';
     if (text.includes('BUNQ')) return 'bunq';
-    throw new Error('Unknown CSV format');
+    throw new Error('Onbekend CSV-formaat');
   }),
   parseCSV: vi.fn((text: string) => {
     if (text.includes('EMPTY')) return { transactions: [], errors: [] };
@@ -198,7 +198,7 @@ describe('ImportPage', () => {
 
       await waitFor(() => {
         expect(screen.getByText(/unknown\.csv/)).toBeInTheDocument();
-        expect(screen.getByText(/Unknown CSV format/)).toBeInTheDocument();
+        expect(screen.getByText(/Onbekend CSV-formaat/)).toBeInTheDocument();
         expect(screen.getByText(/good\.csv/)).toBeInTheDocument();
       });
 

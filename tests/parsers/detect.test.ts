@@ -12,9 +12,9 @@ describe('detectFormat', () => {
     expect(detectFormat(csv)).toBe('bunq');
   });
 
-  it('throws on unknown format with actual headers', () => {
+  it('throws on unknown format with user-friendly message', () => {
     const csv = 'col1,col2,col3\ndata';
-    expect(() => detectFormat(csv)).toThrow('col1');
+    expect(() => detectFormat(csv)).toThrow('Onbekend CSV-formaat');
   });
 
   it('throws on empty input', () => {

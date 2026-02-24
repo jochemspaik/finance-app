@@ -167,6 +167,12 @@ app.get('/api/accounts', (_req, res) => {
 app.delete('/api/accounts/:account', (req, res) => {
   const account = req.params.account;
 
+  const validAccounts = ['revolut-holdings', 'bunq-prive'];
+  if (!validAccounts.includes(account)) {
+    res.status(400).json({ error: `Invalid account. Must be one of: ${validAccounts.join(', ')}` });
+    return;
+  }
+
   // Count transactions for this account
   const countRows = db.select({ count: sql<number>`count(*)` })
     .from(transactions)
@@ -211,7 +217,7 @@ app.get('/api/dashboard', (req, res) => {
 });
 
 app.get('/api/dashboard/trends', (req, res) => {
-  const monthCount = parseInt(req.query.months as string) || 6;
+  const monthCount = Math.min(parseInt(req.query.months as string) || 6, 24);
   const account = req.query.account as string | undefined;
   const data = getTrendData(db, monthCount, account);
   res.json(data);

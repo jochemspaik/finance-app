@@ -26,6 +26,6 @@ describe('parseCSV', () => {
 
   it('throws on unknown CSV format', () => {
     const csv = 'col1,col2,col3\ndata1,data2,data3';
-    expect(() => parseCSV(csv)).toThrow('Unknown CSV format');
+    expect(() => parseCSV(csv)).toThrow('Onbekend CSV-formaat');
   });
 });

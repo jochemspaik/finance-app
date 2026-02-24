@@ -41,7 +41,7 @@ export function parseRevolut(csv: string): ParseResult {
       }
 
       const tx: NormalizedTransaction = {
-        date: row['Date started (UTC)'],
+        date: row['Date started (UTC)']?.slice(0, 10) ?? '',
         description: row.Description || '',
         amountCents: parseAmountToCents(amount, 'dot-decimal'),
         currency: row['Payment currency'] || 'EUR',

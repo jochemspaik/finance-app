@@ -122,9 +122,16 @@ export function validateDecisions(decisions: unknown[]): decisions is AiDecision
 }
 
 export function applyAiDecisions(db: Db, decisions: AiDecision[]): number {
+  // Verify all categoryIds exist
+  const validCategoryIds = new Set(
+    db.select({ id: schema.categories.id }).from(schema.categories).all().map(c => c.id),
+  );
+
   let applied = 0;
 
   for (const decision of decisions) {
+    if (!validCategoryIds.has(decision.categoryId)) continue;
+
     // Idempotent: only update if not already categorized
     const result = db.update(schema.transactions)
       .set({ categoryId: decision.categoryId })
