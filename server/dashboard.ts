@@ -1,6 +1,27 @@
-import { sql, and, eq, ne, isNull, or, desc, asc } from 'drizzle-orm';
+import { sql, and, eq, ne, isNull, or, desc, asc, type SQL } from 'drizzle-orm';
 import * as schema from './db/schema.ts';
 import type { Db } from './db/index.ts';
+
+/** Build base WHERE conditions for a month, excluding Transfer category. */
+function monthConditions(db: Db, month: string, account?: string): SQL[] {
+  const transferCat = db.select({ id: schema.categories.id })
+    .from(schema.categories)
+    .where(eq(schema.categories.name, 'Transfer'))
+    .all();
+  const transferId = transferCat.length > 0 ? transferCat[0].id : -1;
+
+  const conditions: SQL[] = [
+    sql`${schema.transactions.date} LIKE ${`${month}%`}`,
+    or(
+      isNull(schema.transactions.categoryId),
+      ne(schema.transactions.categoryId, transferId),
+    )!,
+  ];
+  if (account) {
+    conditions.push(eq(schema.transactions.sourceAccount, account));
+  }
+  return conditions;
+}
 
 interface CategoryBreakdownItem {
   categoryId: number | null;
@@ -33,25 +54,7 @@ interface TrendMonth {
 }
 
 export function getDashboardData(db: Db, month: string, account?: string): DashboardData {
-  // Find the Transfer category ID to exclude
-  const transferCat = db.select({ id: schema.categories.id })
-    .from(schema.categories)
-    .where(eq(schema.categories.name, 'Transfer'))
-    .all();
-  const transferId = transferCat.length > 0 ? transferCat[0].id : -1;
-
-  // Get all transactions for this month, excluding Transfer
-  const monthPrefix = `${month}%`;
-  const conditions = [
-    sql`${schema.transactions.date} LIKE ${monthPrefix}`,
-    or(
-      isNull(schema.transactions.categoryId),
-      ne(schema.transactions.categoryId, transferId),
-    ),
-  ];
-  if (account) {
-    conditions.push(eq(schema.transactions.sourceAccount, account));
-  }
+  const conditions = monthConditions(db, month, account);
 
   const rows = db.select({
     categoryId: schema.transactions.categoryId,
@@ -110,16 +113,9 @@ export function getDashboardData(db: Db, month: string, account?: string): Dashb
 
   // Top 5 expenses (most negative first), excluding Transfer
   const topConditions = [
-    sql`${schema.transactions.date} LIKE ${monthPrefix}`,
+    ...monthConditions(db, month, account),
     sql`${schema.transactions.amountCents} < 0`,
-    or(
-      isNull(schema.transactions.categoryId),
-      ne(schema.transactions.categoryId, transferId),
-    ),
   ];
-  if (account) {
-    topConditions.push(eq(schema.transactions.sourceAccount, account));
-  }
 
   const topExpenses = db.select({
     id: schema.transactions.id,
@@ -134,8 +130,8 @@ export function getDashboardData(db: Db, month: string, account?: string): Dashb
     .all();
 
   // Count uncategorized transactions in this month
-  const uncatConditions = [
-    sql`${schema.transactions.date} LIKE ${monthPrefix}`,
+  const uncatConditions: SQL[] = [
+    sql`${schema.transactions.date} LIKE ${`${month}%`}`,
     isNull(schema.transactions.categoryId),
   ];
   if (account) {
@@ -202,25 +198,7 @@ interface CockpitData {
 }
 
 export function getCockpitData(db: Db, month: string, account?: string): CockpitData {
-  // Find the Transfer category ID to exclude
-  const transferCat = db.select({ id: schema.categories.id })
-    .from(schema.categories)
-    .where(eq(schema.categories.name, 'Transfer'))
-    .all();
-  const transferId = transferCat.length > 0 ? transferCat[0].id : -1;
-
-  // Get all transactions for this month, excluding Transfer
-  const monthPrefix = `${month}%`;
-  const conditions = [
-    sql`${schema.transactions.date} LIKE ${monthPrefix}`,
-    or(
-      isNull(schema.transactions.categoryId),
-      ne(schema.transactions.categoryId, transferId),
-    ),
-  ];
-  if (account) {
-    conditions.push(eq(schema.transactions.sourceAccount, account));
-  }
+  const conditions = monthConditions(db, month, account);
 
   const rows = db.select({
     categoryId: schema.transactions.categoryId,

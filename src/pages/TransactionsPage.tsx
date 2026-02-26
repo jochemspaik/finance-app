@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import { formatEuro } from '@/lib/format';
+import { formatEuro, formatMonth } from '@/lib/format';
+import type { Category } from '@/lib/types';
 
 interface Transaction {
   id: number;
@@ -14,22 +15,11 @@ interface Transaction {
   categoryId: number | null;
 }
 
-interface Category {
-  id: number;
-  name: string;
-  color: string | null;
-}
-
 function formatDayHeader(dateStr: string): string {
   const date = new Date(dateStr + 'T00:00:00');
   return date.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-function formatMonthLabel(m: string): string {
-  const [year, month] = m.split('-');
-  const date = new Date(parseInt(year), parseInt(month) - 1);
-  return date.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
-}
 
 export default function TransactionsPage() {
   const navigate = useNavigate();
@@ -154,7 +144,7 @@ export default function TransactionsPage() {
           >
             <option value="">Alle maanden</option>
             {months.map(m => (
-              <option key={m} value={m}>{formatMonthLabel(m)}</option>
+              <option key={m} value={m}>{formatMonth(m)}</option>
             ))}
           </select>
         )}
@@ -193,7 +183,7 @@ export default function TransactionsPage() {
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] truncate">{tx.description}</p>
                         <p className="text-[11px] text-muted-foreground">
-                          {tx.sourceAccount === 'revolut-holdings' ? 'Revolut' : 'Bunq'}
+                          Bunq
                         </p>
                       </div>
                       <div className="shrink-0">

@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { MonthSelector } from '@/components/MonthSelector';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { BarChart, Bar, XAxis, YAxis, Cell, LineChart, Line, Legend, CartesianGrid } from 'recharts';
-import { formatEuro, formatEuroCompact } from '@/lib/format';
+import { formatEuro, formatEuroCompact, formatMonth, formatMonthShort } from '@/lib/format';
 
 interface CategoryBreakdown {
   categoryId: number | null;
@@ -37,14 +38,7 @@ interface TrendMonth {
   totalIncome: number;
 }
 
-function formatMonthShort(m: string): string {
-  const [year, month] = m.split('-');
-  const date = new Date(parseInt(year), parseInt(month) - 1);
-  return date.toLocaleDateString('nl-NL', { month: 'short' });
-}
-
 const ACCOUNT_LABELS: Record<string, string> = {
-  'revolut-holdings': 'Revolut',
   'bunq-prive': 'Bunq',
 };
 
@@ -119,12 +113,6 @@ export default function DashboardPage() {
       .catch(() => {});
   }, [activeTab, accountParam]);
 
-  function formatMonth(m: string): string {
-    const [year, month] = m.split('-');
-    const date = new Date(parseInt(year), parseInt(month) - 1);
-    return date.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
-  }
-
   function deltaLabel(current: number, previous: number | undefined): string | null {
     if (previous === undefined || previous === 0) return null;
     const pct = Math.round(((current - previous) / Math.abs(previous)) * 100);
@@ -181,35 +169,7 @@ export default function DashboardPage() {
                 ))}
               </select>
             )}
-            <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 p-0 rounded-lg"
-              disabled={monthIdx >= months.length - 1}
-              onClick={() => setSelectedMonth(months[monthIdx + 1])}
-            >
-              &larr;
-            </Button>
-            <select
-              className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1 bg-card text-foreground capitalize"
-              value={selectedMonth}
-              onChange={e => setSelectedMonth(e.target.value)}
-            >
-              {months.map(m => (
-                <option key={m} value={m}>{formatMonth(m)}</option>
-              ))}
-            </select>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 p-0 rounded-lg"
-              disabled={monthIdx <= 0}
-              onClick={() => setSelectedMonth(months[monthIdx - 1])}
-            >
-              &rarr;
-            </Button>
-            </div>
+            <MonthSelector months={months} selectedMonth={selectedMonth} onSelect={setSelectedMonth} />
           </div>
         )}
       </div>

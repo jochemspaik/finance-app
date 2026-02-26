@@ -2,20 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { formatEuro } from '@/lib/format';
-
-interface Goal {
-  id: number;
-  name: string;
-  type: string;
-  targetCents: number | null;
-  currentCents: number;
-  monthlyTargetCents: number | null;
-  monthlyPaymentCents: number | null;
-  interestRate: number | null;
-  priority: number;
-  icon: string | null;
-  createdAt: string;
-}
+import type { Goal } from '@/lib/types';
 
 interface GoalForm {
   name: string;

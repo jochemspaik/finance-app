@@ -12,8 +12,8 @@ export const categories = sqliteTable('categories', {
 export const imports = sqliteTable('imports', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   filename: text('filename').notNull(),
-  sourceFormat: text('source_format').notNull(), // 'revolut' | 'bunq'
-  sourceAccount: text('source_account').notNull(), // 'revolut-holdings' | 'bunq-prive'
+  sourceFormat: text('source_format').notNull(), // 'bunq'
+  sourceAccount: text('source_account').notNull(), // 'bunq-prive'
   rowsImported: integer('rows_imported').notNull(),
   rowsSkipped: integer('rows_skipped').notNull(),
   importedAt: text('imported_at').default(sql`(CURRENT_TIMESTAMP)`).notNull(),
