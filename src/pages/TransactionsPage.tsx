@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { MonthSelector } from '@/components/MonthSelector';
 import { toast } from 'sonner';
 import { formatEuro, formatMonth } from '@/lib/format';
 import type { Category } from '@/lib/types';
@@ -105,30 +106,26 @@ export default function TransactionsPage() {
 
   return (
     <div className="p-6 pt-8">
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-lg font-semibold tracking-tight">Transacties</h1>
-        <div className="flex items-center gap-2">
-          {uncategorizedCount > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="rounded-lg text-[13px] h-7"
-              onClick={() => navigate('/review')}
-            >
-              {uncategorizedCount} ongecategoriseerd — Categoriseer met AI
-            </Button>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-lg font-semibold tracking-tight">Transacties</h1>
+          {selectedMonth && (
+            <p className="text-[13px] text-muted-foreground capitalize">{formatMonth(selectedMonth)}</p>
           )}
-          <Button
-            variant={showUncategorizedOnly ? 'default' : 'outline'}
-            size="sm"
-            className="rounded-lg text-[13px] h-7"
-            onClick={() => setShowUncategorizedOnly(!showUncategorizedOnly)}
-          >
-            {showUncategorizedOnly ? 'Toon alle' : 'Alleen ongecategoriseerd'}
-          </Button>
+        </div>
+        <div className="flex items-center gap-2">
+          {selectedMonth && (
+            <button
+              onClick={() => setSelectedMonth('')}
+              className="text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Alle maanden
+            </button>
+          )}
+          <MonthSelector months={months} selectedMonth={selectedMonth} onSelect={setSelectedMonth} />
         </div>
       </div>
-      <div className="flex items-center gap-3 mb-6">
+      <div className="flex items-center gap-2 mb-6">
         <input
           type="text"
           placeholder="Zoek transacties..."
@@ -136,18 +133,24 @@ export default function TransactionsPage() {
           onChange={e => setSearchQuery(e.target.value)}
           className="flex-1 text-[13px] border border-border/50 rounded-lg px-3 py-1.5 bg-card text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-ring"
         />
-        {months.length > 0 && (
-          <select
-            className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1.5 bg-card text-foreground capitalize"
-            value={selectedMonth}
-            onChange={e => setSelectedMonth(e.target.value)}
+        {uncategorizedCount > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded-lg text-[13px] h-7"
+            onClick={() => navigate('/review')}
           >
-            <option value="">Alle maanden</option>
-            {months.map(m => (
-              <option key={m} value={m}>{formatMonth(m)}</option>
-            ))}
-          </select>
+            {uncategorizedCount} ongecategoriseerd — Categoriseer met AI
+          </Button>
         )}
+        <Button
+          variant={showUncategorizedOnly ? 'default' : 'outline'}
+          size="sm"
+          className="rounded-lg text-[13px] h-7"
+          onClick={() => setShowUncategorizedOnly(!showUncategorizedOnly)}
+        >
+          {showUncategorizedOnly ? 'Toon alle' : 'Alleen ongecategoriseerd'}
+        </Button>
         <p className="text-[13px] text-muted-foreground shrink-0">
           {filtered.length} transacties
         </p>
@@ -163,16 +166,16 @@ export default function TransactionsPage() {
             const dayTotal = group.transactions.reduce((sum, tx) => sum + tx.amountCents, 0);
             return (
               <div key={group.date}>
-                <div className="flex items-center justify-between py-2 px-1">
+                <div className="flex items-center justify-between py-2 px-1 mt-6 first:mt-0">
                   <div className="flex items-center gap-2">
-                    <p className="text-[13px] font-medium capitalize">{formatDayHeader(group.date)}</p>
+                    <p className="text-sm font-semibold capitalize">{formatDayHeader(group.date)}</p>
                     <span className="text-[11px] text-muted-foreground">{group.transactions.length} transactie{group.transactions.length !== 1 ? 's' : ''}</span>
                   </div>
                   <p className={`text-[12px] tabular-nums font-medium ${dayTotal >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                     {formatEuro(dayTotal)}
                   </p>
                 </div>
-                <div className="border border-border/30 rounded-lg overflow-hidden mb-3">
+                <div className="border border-border/30 rounded-lg overflow-hidden mb-1">
                   {group.transactions.map((tx, i) => (
                     <div
                       key={tx.id}
@@ -181,12 +184,12 @@ export default function TransactionsPage() {
                       }`}
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="text-[13px] truncate">{tx.description}</p>
+                        <p className="text-[13px] truncate max-w-[300px]">{tx.description}</p>
                         <p className="text-[11px] text-muted-foreground">
                           Bunq
                         </p>
                       </div>
-                      <div className="shrink-0">
+                      <div className="shrink-0 min-w-[100px] flex justify-end">
                         {editingId === tx.id ? (
                           <select
                             autoFocus
@@ -225,7 +228,7 @@ export default function TransactionsPage() {
                           </button>
                         )}
                       </div>
-                      <p className={`text-[13px] font-medium tabular-nums shrink-0 w-24 text-right ${
+                      <p className={`text-sm font-semibold tabular-nums shrink-0 w-24 text-right ${
                         tx.amountCents >= 0 ? 'text-emerald-400' : ''
                       }`}>
                         {formatEuro(tx.amountCents)}
