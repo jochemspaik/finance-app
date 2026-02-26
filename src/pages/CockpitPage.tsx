@@ -130,10 +130,14 @@ export default function CockpitPage() {
         </p>
       ) : (
         <div className="space-y-6">
-          {/* Hero: Nog te besteden */}
+          {/* Hero: Nog te besteden / Budget overschreden */}
           <Card className="p-6 border-border/50">
-            <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Nog te besteden</p>
-            <p className="text-3xl font-bold tabular-nums">{formatEuro(data.remaining)}</p>
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
+              {data.remaining < 0 ? 'Budget overschreden' : 'Nog te besteden'}
+            </p>
+            <p className={`text-3xl font-bold tabular-nums ${data.remaining < 0 ? 'text-red-400' : ''}`}>
+              {data.remaining < 0 ? formatEuro(Math.abs(data.remaining)) : formatEuro(data.remaining)}
+            </p>
             <div className="mt-3 h-2 rounded-full bg-muted overflow-hidden" data-testid="budget-progress">
               <div
                 data-testid="budget-progress-fill"

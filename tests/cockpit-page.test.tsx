@@ -320,6 +320,20 @@ describe('CockpitPage', () => {
         expect(bar.style.backgroundColor).toBe('rgb(248, 113, 113)'); // #f87171
       });
     });
+
+    it('shows "Budget overschreden" with red amount when remaining is negative', async () => {
+      vi.stubGlobal('fetch', mockFetch({
+        cockpit: { ...COCKPIT_FEB, remaining: -15000, budget: 52600 },
+      }));
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText(/budget overschreden/i)).toBeInTheDocument();
+        // Should show the absolute value: 15000 cents = 150,00
+        expect(screen.getByText(/150,00/)).toBeInTheDocument();
+        // Should NOT show "Nog te besteden"
+        expect(screen.queryByText(/nog te besteden/i)).not.toBeInTheDocument();
+      });
+    });
   });
 
   describe('breakdown section', () => {

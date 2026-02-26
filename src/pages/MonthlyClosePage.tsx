@@ -187,13 +187,16 @@ export default function MonthlyClosePage() {
                   <div key={goal.id} className="flex items-center gap-3">
                     <span className="text-[13px] w-4 text-center">{goal.icon ?? ''}</span>
                     <span className="text-[13px] flex-1">{goal.name}</span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1.5 bg-card text-foreground tabular-nums w-28 text-right"
-                      value={standings[goal.id] ?? ''}
-                      onChange={e => setStandings(prev => ({ ...prev, [goal.id]: e.target.value }))}
-                    />
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[13px] text-muted-foreground">€</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1.5 bg-card text-foreground tabular-nums w-28 text-right"
+                        value={standings[goal.id] ?? ''}
+                        onChange={e => setStandings(prev => ({ ...prev, [goal.id]: e.target.value }))}
+                      />
+                    </div>
                     <span className="text-[11px] text-muted-foreground w-24 text-right">
                       (was {formatEuro(goal.currentCents)})
                     </span>
@@ -212,14 +215,17 @@ export default function MonthlyClosePage() {
                   <label htmlFor="next-budget" className="text-[13px] text-muted-foreground flex-1">
                     Variabel budget
                   </label>
-                  <input
-                    id="next-budget"
-                    type="number"
-                    step="0.01"
-                    className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1.5 bg-card text-foreground tabular-nums w-28 text-right"
-                    value={nextBudget}
-                    onChange={e => setNextBudget(e.target.value)}
-                  />
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[13px] text-muted-foreground">€</span>
+                    <input
+                      id="next-budget"
+                      type="number"
+                      step="0.01"
+                      className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1.5 bg-card text-foreground tabular-nums w-28 text-right"
+                      value={nextBudget}
+                      onChange={e => setNextBudget(e.target.value)}
+                    />
+                  </div>
                 </div>
                 <div className="flex flex-col gap-1">
                   <label htmlFor="close-notes" className="text-[13px] text-muted-foreground">
