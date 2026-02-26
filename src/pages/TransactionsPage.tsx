@@ -106,7 +106,7 @@ export default function TransactionsPage() {
   }
 
   return (
-    <div className="p-6 pt-8">
+    <div className="p-4 sm:p-6 pt-6 sm:pt-8">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-lg font-semibold tracking-tight">Transacties</h1>
@@ -188,7 +188,7 @@ export default function TransactionsPage() {
                   {group.transactions.map((tx, i) => (
                     <div
                       key={tx.id}
-                      className={`flex items-center gap-3 px-3 py-2.5 hover:bg-accent/30 transition-colors ${
+                      className={`flex flex-wrap sm:flex-nowrap items-center gap-3 px-3 py-2.5 hover:bg-accent/30 transition-colors ${
                         i < group.transactions.length - 1 ? 'border-b border-border/20' : ''
                       }`}
                     >

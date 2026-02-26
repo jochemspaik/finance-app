@@ -326,70 +326,98 @@ export default function GoalsPage() {
               </Button>
             </Card>
           ) : (
-            <div className="border border-border/30 rounded-lg overflow-hidden">
-              {goals.map((goal, i) => (
-                <div
-                  key={goal.id}
-                  className={`flex items-center gap-3 px-3 py-2.5 hover:bg-accent/30 transition-colors ${
-                    i < goals.length - 1 ? 'border-b border-border/20' : ''
-                  }`}
-                >
-                  {goal.icon && (
-                    <span className="text-base shrink-0">{goal.icon}</span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[13px] truncate">{goal.name}</p>
-                    <p className="text-[11px] text-muted-foreground">{TYPE_LABELS[goal.type] ?? goal.type}</p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-[13px] font-medium tabular-nums">
-                      {formatEuro(goal.currentCents)}
-                      {goal.targetCents != null && (
-                        <span className="text-muted-foreground"> / {formatEuro(goal.targetCents)}</span>
-                      )}
-                    </p>
-                  </div>
-                  <div className="shrink-0 flex items-center gap-1">
-                    {deleteConfirm === goal.id ? (
-                      <>
-                        <span className="text-[11px] text-muted-foreground mr-1">Weet je het zeker?</span>
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          className="text-[11px] text-red-400"
-                          onClick={() => handleDelete(goal.id)}
-                        >
-                          Ja
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          className="text-[11px]"
-                          onClick={() => setDeleteConfirm(null)}
-                        >
-                          Nee
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          className="text-[11px]"
-                          onClick={() => startEdit(goal)}
-                        >
-                          Bewerk
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          className="text-[11px] text-red-400"
-                          onClick={() => setDeleteConfirm(goal.id)}
-                        >
-                          Verwijder
-                        </Button>
-                      </>
-                    )}
+            <div className="space-y-6">
+              {Object.entries(
+                goals.reduce<Record<string, Goal[]>>((acc, goal) => {
+                  const type = goal.type;
+                  if (!acc[type]) acc[type] = [];
+                  acc[type].push(goal);
+                  return acc;
+                }, {}),
+              ).map(([type, typeGoals]) => (
+                <div key={type}>
+                  <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">
+                    {TYPE_LABELS[type] ?? type}
+                  </p>
+                  <div className="border border-border/30 rounded-lg overflow-hidden">
+                    {typeGoals.map((goal, i) => (
+                      <div
+                        key={goal.id}
+                        className={`group flex items-center gap-3 px-3 py-2.5 hover:bg-accent/30 transition-colors ${
+                          i < typeGoals.length - 1 ? 'border-b border-border/20' : ''
+                        }`}
+                      >
+                        {goal.icon && (
+                          <span className="text-base shrink-0">{goal.icon}</span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13px] truncate">{goal.name}</p>
+                          {goal.targetCents != null && goal.targetCents > 0 && (
+                            <div className="flex items-center gap-2 mt-1">
+                              <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-emerald-400 transition-all"
+                                  style={{ width: `${Math.min(100, Math.round((goal.currentCents / goal.targetCents) * 100))}%` }}
+                                />
+                              </div>
+                              <p className="text-[11px] tabular-nums text-muted-foreground">
+                                {Math.round((goal.currentCents / goal.targetCents) * 100)}%
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-[13px] font-medium tabular-nums">
+                            {formatEuro(goal.currentCents)}
+                            {goal.targetCents != null && (
+                              <span className="text-muted-foreground"> / {formatEuro(goal.targetCents)}</span>
+                            )}
+                          </p>
+                        </div>
+                        <div className="shrink-0 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          {deleteConfirm === goal.id ? (
+                            <>
+                              <span className="text-[11px] text-muted-foreground mr-1">Weet je het zeker?</span>
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                className="text-[11px] text-red-400"
+                                onClick={() => handleDelete(goal.id)}
+                              >
+                                Ja
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                className="text-[11px]"
+                                onClick={() => setDeleteConfirm(null)}
+                              >
+                                Nee
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                className="text-[11px]"
+                                onClick={() => startEdit(goal)}
+                              >
+                                Bewerk
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                className="text-[11px] text-red-400"
+                                onClick={() => setDeleteConfirm(goal.id)}
+                              >
+                                Verwijder
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               ))}

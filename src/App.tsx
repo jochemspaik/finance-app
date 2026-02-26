@@ -18,7 +18,7 @@ function NavBar() {
 
   return (
     <nav className="border-b border-border/50 bg-background/80 backdrop-blur-sm sticky top-0 z-50">
-      <div className="max-w-5xl mx-auto px-6 flex items-center h-12 gap-0.5">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 flex items-center h-12 gap-0.5 overflow-x-auto">
         <span className="text-sm font-semibold tracking-tight mr-6 text-foreground/90">Finance</span>
         <NavLink to="/" end className={linkClass}>Cockpit</NavLink>
         <NavLink to="/analyse" className={linkClass}>Analyse</NavLink>

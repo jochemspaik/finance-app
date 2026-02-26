@@ -130,6 +130,9 @@ function mockFetch(overrides?: {
     if (url.includes('/api/goals')) {
       return Promise.resolve({ ok: true, json: async () => goals });
     }
+    if (url.includes('/api/imports')) {
+      return Promise.resolve({ ok: true, json: async () => [] });
+    }
     return Promise.resolve({ ok: false, json: async () => ({ error: 'unknown' }) });
   });
 }
@@ -418,21 +421,19 @@ describe('CockpitPage', () => {
   });
 
   describe('CTA buttons', () => {
-    it('renders "Maandafsluiting starten" link to /close', async () => {
+    it('renders "Maandafsluiting" link to /close', async () => {
       renderCockpitPage();
       await waitFor(() => {
-        const link = screen.getByRole('link', { name: /maandafsluiting starten/i });
+        const link = screen.getByRole('link', { name: /maandafsluiting/i });
         expect(link).toBeInTheDocument();
         expect(link).toHaveAttribute('href', '/close');
       });
     });
 
-    it('renders "Doelen beheren" link to /goals', async () => {
+    it('renders "Klaar met deze maand?" prompt', async () => {
       renderCockpitPage();
       await waitFor(() => {
-        const link = screen.getByRole('link', { name: /doelen beheren/i });
-        expect(link).toBeInTheDocument();
-        expect(link).toHaveAttribute('href', '/goals');
+        expect(screen.getByText(/klaar met deze maand/i)).toBeInTheDocument();
       });
     });
   });

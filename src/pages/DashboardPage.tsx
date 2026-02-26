@@ -120,11 +120,11 @@ export default function DashboardPage() {
     return `${pct > 0 ? '+' : ''}${pct}%`;
   }
 
-  const chartData = data?.categoryBreakdown.map(c => ({
+  const chartData = (data?.categoryBreakdown.map(c => ({
     name: c.name,
     amount: Math.abs(c.totalCents) / 100,
     fill: c.color,
-  })) ?? [];
+  })) ?? []).sort((a, b) => b.amount - a.amount);
 
   const chartConfig: ChartConfig = {
     amount: { label: 'Bedrag' },
@@ -147,7 +147,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="p-6 pt-8">
+    <div className="p-4 sm:p-6 pt-6 sm:pt-8">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-lg font-semibold tracking-tight">Dashboard</h1>
@@ -182,7 +182,7 @@ export default function DashboardPage() {
         </p>
       ) : (
         <>
-          <div className="grid grid-cols-3 gap-3 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
             <Card className="p-4 border-border/50">
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Uitgaven</p>
               <p className="text-lg font-semibold tabular-nums text-red-400">
@@ -228,7 +228,7 @@ export default function DashboardPage() {
               <TabsTrigger value="trends">Trends</TabsTrigger>
             </TabsList>
 
-            <TabsContent value="overview" className="space-y-4 mt-4">
+            <TabsContent value="overview" className="space-y-6 mt-4">
               {chartData.length > 0 && (
                 <Card className="p-5 border-border/50">
                   <h2 className="text-[13px] font-medium text-muted-foreground mb-4">Uitgaven per categorie</h2>
@@ -311,7 +311,7 @@ export default function DashboardPage() {
               )}
             </TabsContent>
 
-            <TabsContent value="trends" className="space-y-4 mt-4">
+            <TabsContent value="trends" className="space-y-6 mt-4">
               {trendChartData.length > 0 ? (
                 <>
                   <Card className="p-5 border-border/50">

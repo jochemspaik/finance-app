@@ -44,8 +44,15 @@ export default function CockpitPage() {
   const [showCategories, setShowCategories] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [monthsLoaded, setMonthsLoaded] = useState(false);
+  const [lastImport, setLastImport] = useState<string | null>(null);
 
   useEffect(() => {
+    fetch('/api/imports')
+      .then(r => r.json())
+      .then((rows: { importedAt: string }[]) => {
+        if (rows.length > 0) setLastImport(rows[0].importedAt);
+      })
+      .catch(() => {});
     fetch('/api/dashboard/months')
       .then(r => {
         if (!r.ok) throw new Error(`${r.status}`);
@@ -111,7 +118,7 @@ export default function CockpitPage() {
   }
 
   return (
-    <div className="p-6 pt-8">
+    <div className="p-4 sm:p-6 pt-6 sm:pt-8">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-lg font-semibold tracking-tight">Cockpit</h1>
@@ -254,15 +261,20 @@ export default function CockpitPage() {
             </div>
           )}
 
-          {/* CTAs */}
-          <div className="flex flex-col gap-2 pt-2">
-            <Button asChild>
-              <Link to="/close">Maandafsluiting starten</Link>
+          {/* Month close CTA */}
+          <Card className="p-4 border-border/50 flex items-center justify-between">
+            <div>
+              <p className="text-[13px] font-medium">Klaar met deze maand?</p>
+              {lastImport && (
+                <p className="text-[11px] text-muted-foreground">
+                  Laatste import: {new Date(lastImport).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })}
+                </p>
+              )}
+            </div>
+            <Button asChild size="sm" className="rounded-lg text-[13px] h-7">
+              <Link to="/close">Maandafsluiting</Link>
             </Button>
-            <Button variant="ghost" asChild>
-              <Link to="/goals">Doelen beheren</Link>
-            </Button>
-          </div>
+          </Card>
         </div>
       )}
     </div>
