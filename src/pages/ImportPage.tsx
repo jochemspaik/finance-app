@@ -55,11 +55,22 @@ export default function ImportPage() {
       });
 
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Import mislukt');
+        const errBody = await res.text();
+        let message = 'Import mislukt';
+        try {
+          const err = JSON.parse(errBody);
+          message = err.error || message;
+        } catch {
+          message = errBody || `Server error (${res.status})`;
+        }
+        throw new Error(message);
       }
 
-      const result: ImportResult = await res.json();
+      const resBody = await res.text();
+      if (!resBody) {
+        throw new Error('Server gaf een leeg antwoord');
+      }
+      const result: ImportResult = JSON.parse(resBody);
       return {
         filename: file.name,
         status: 'success',
