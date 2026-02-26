@@ -17,9 +17,9 @@ function NavBar() {
     <nav className="border-b border-border/50 bg-background/80 backdrop-blur-sm sticky top-0 z-50">
       <div className="max-w-5xl mx-auto px-6 flex items-center h-12 gap-0.5">
         <span className="text-sm font-semibold tracking-tight mr-6 text-foreground/90">Finance</span>
-        <NavLink to="/" end className={linkClass}>Import</NavLink>
+        <NavLink to="/" end className={linkClass}>Dashboard</NavLink>
         <NavLink to="/transactions" className={linkClass}>Transacties</NavLink>
-        <NavLink to="/dashboard" className={linkClass}>Dashboard</NavLink>
+        <NavLink to="/import" className={linkClass}>Import</NavLink>
       </div>
     </nav>
   );
@@ -32,10 +32,10 @@ export default function App() {
         <NavBar />
         <main className="max-w-5xl mx-auto">
           <Routes>
-            <Route path="/" element={<ImportPage />} />
+            <Route path="/" element={<DashboardPage />} />
             <Route path="/transactions" element={<TransactionsPage />} />
             <Route path="/review" element={<ReviewPage />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/import" element={<ImportPage />} />
           </Routes>
         </main>
       </div>

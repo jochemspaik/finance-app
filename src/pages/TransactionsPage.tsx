@@ -20,6 +20,17 @@ interface Category {
   color: string | null;
 }
 
+function formatDayHeader(dateStr: string): string {
+  const date = new Date(dateStr + 'T00:00:00');
+  return date.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+function formatMonthLabel(m: string): string {
+  const [year, month] = m.split('-');
+  const date = new Date(parseInt(year), parseInt(month) - 1);
+  return date.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
+}
+
 export default function TransactionsPage() {
   const navigate = useNavigate();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -27,6 +38,19 @@ export default function TransactionsPage() {
   const [showUncategorizedOnly, setShowUncategorizedOnly] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [months, setMonths] = useState<string[]>([]);
+  const [selectedMonth, setSelectedMonth] = useState('');
+
+  useEffect(() => {
+    fetch('/api/dashboard/months')
+      .then(r => r.json())
+      .then((m: string[]) => {
+        setMonths(m);
+        if (m.length > 0) setSelectedMonth(m[0]);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     Promise.all([
@@ -40,9 +64,13 @@ export default function TransactionsPage() {
       .catch(() => setError('Kan geen verbinding maken met de server'));
   }, []);
 
-  const filtered = showUncategorizedOnly
-    ? transactions.filter(t => t.categoryId === null)
-    : transactions;
+  const search = searchQuery.toLowerCase();
+  const filtered = transactions.filter(t => {
+    if (selectedMonth && !t.date.startsWith(selectedMonth)) return false;
+    if (showUncategorizedOnly && t.categoryId !== null) return false;
+    if (search && !t.description.toLowerCase().includes(search)) return false;
+    return true;
+  });
 
   const categoryMap = new Map(categories.map(c => [c.id, c]));
 
@@ -73,16 +101,23 @@ export default function TransactionsPage() {
 
   const uncategorizedCount = transactions.filter(t => t.categoryId === null).length;
 
+  // Group filtered transactions by day
+  const dayGroups: { date: string; transactions: Transaction[] }[] = [];
+  let lastDate = '';
+  for (const tx of filtered) {
+    if (tx.date !== lastDate) {
+      dayGroups.push({ date: tx.date, transactions: [tx] });
+      lastDate = tx.date;
+    } else {
+      dayGroups[dayGroups.length - 1].transactions.push(tx);
+    }
+  }
+
   return (
     <div className="p-6 pt-8">
-      <div className="flex items-center justify-between mb-1">
+      <div className="flex items-center justify-between mb-4">
         <h1 className="text-lg font-semibold tracking-tight">Transacties</h1>
-        <div className="flex items-center gap-3">
-          {uncategorizedCount > 0 && (
-            <span className="text-[13px] text-muted-foreground">
-              {uncategorizedCount} uncategorized
-            </span>
-          )}
+        <div className="flex items-center gap-2">
           {uncategorizedCount > 0 && (
             <Button
               variant="outline"
@@ -90,7 +125,7 @@ export default function TransactionsPage() {
               className="rounded-lg text-[13px] h-7"
               onClick={() => navigate('/review')}
             >
-              Categoriseer met AI
+              {uncategorizedCount} ongecategoriseerd — Categoriseer met AI
             </Button>
           )}
           <Button
@@ -99,89 +134,118 @@ export default function TransactionsPage() {
             className="rounded-lg text-[13px] h-7"
             onClick={() => setShowUncategorizedOnly(!showUncategorizedOnly)}
           >
-            {showUncategorizedOnly ? 'Toon alle' : 'Alleen uncategorized'}
+            {showUncategorizedOnly ? 'Toon alle' : 'Alleen ongecategoriseerd'}
           </Button>
         </div>
       </div>
-      <p className="text-[13px] text-muted-foreground mb-6">
-        {transactions.length} transacties{filtered.length !== transactions.length ? ` (${filtered.length} getoond)` : ''}
-      </p>
+      <div className="flex items-center gap-3 mb-6">
+        <input
+          type="text"
+          placeholder="Zoek transacties..."
+          value={searchQuery}
+          onChange={e => setSearchQuery(e.target.value)}
+          className="flex-1 text-[13px] border border-border/50 rounded-lg px-3 py-1.5 bg-card text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-ring"
+        />
+        {months.length > 0 && (
+          <select
+            className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1.5 bg-card text-foreground capitalize"
+            value={selectedMonth}
+            onChange={e => setSelectedMonth(e.target.value)}
+          >
+            <option value="">Alle maanden</option>
+            {months.map(m => (
+              <option key={m} value={m}>{formatMonthLabel(m)}</option>
+            ))}
+          </select>
+        )}
+        <p className="text-[13px] text-muted-foreground shrink-0">
+          {filtered.length} transacties
+        </p>
+      </div>
 
       {error ? (
         <p className="text-[13px] text-red-400">{error}</p>
       ) : transactions.length === 0 ? (
         <p className="text-[13px] text-muted-foreground">Geen transacties. Importeer eerst een CSV-bestand.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
-            <thead>
-              <tr className="border-b border-border/50">
-                <th className="py-2 pr-4 font-medium text-muted-foreground text-left text-[11px] uppercase tracking-wider">Datum</th>
-                <th className="py-2 pr-4 font-medium text-muted-foreground text-left text-[11px] uppercase tracking-wider">Omschrijving</th>
-                <th className="py-2 pr-4 font-medium text-muted-foreground text-right text-[11px] uppercase tracking-wider">Bedrag</th>
-                <th className="py-2 pr-4 font-medium text-muted-foreground text-left text-[11px] uppercase tracking-wider">Bron</th>
-                <th className="py-2 font-medium text-muted-foreground text-left text-[11px] uppercase tracking-wider">Categorie</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map(tx => (
-                <tr key={tx.id} className="border-b border-border/30 hover:bg-accent/30 transition-colors">
-                  <td className="py-2.5 pr-4 tabular-nums text-muted-foreground">{tx.date}</td>
-                  <td className="py-2.5 pr-4 max-w-xs truncate">{tx.description}</td>
-                  <td className={`py-2.5 pr-4 text-right tabular-nums ${
-                    tx.amountCents >= 0 ? 'text-emerald-400' : ''
-                  }`}>
-                    {formatEuro(tx.amountCents)}
-                  </td>
-                  <td className="py-2.5 pr-4 text-muted-foreground">
-                    {tx.sourceAccount === 'revolut-holdings' ? 'Revolut' : 'Bunq'}
-                  </td>
-                  <td className="py-2.5">
-                    {editingId === tx.id ? (
-                      <select
-                        autoFocus
-                        className="text-[13px] border border-border/50 rounded-lg px-2 py-1 bg-card text-foreground"
-                        defaultValue=""
-                        onChange={e => {
-                          const catId = parseInt(e.target.value, 10);
-                          if (catId) assignCategory(tx.id, catId, tx.description);
-                        }}
-                        onBlur={() => setEditingId(null)}
-                      >
-                        <option value="" disabled>Kies categorie...</option>
-                        {categories.map(c => (
-                          <option key={c.id} value={c.id}>{c.name}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      <button
-                        className="text-left w-full"
-                        onClick={() => setEditingId(tx.id)}
-                      >
-                        {tx.categoryId ? (
-                          <span
-                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium"
-                            style={{
-                              backgroundColor: `${categoryMap.get(tx.categoryId)?.color}18`,
-                              color: categoryMap.get(tx.categoryId)?.color || undefined,
+        <div className="space-y-1">
+          {dayGroups.map(group => {
+            const dayTotal = group.transactions.reduce((sum, tx) => sum + tx.amountCents, 0);
+            return (
+              <div key={group.date}>
+                <div className="flex items-center justify-between py-2 px-1">
+                  <div className="flex items-center gap-2">
+                    <p className="text-[13px] font-medium capitalize">{formatDayHeader(group.date)}</p>
+                    <span className="text-[11px] text-muted-foreground">{group.transactions.length} transactie{group.transactions.length !== 1 ? 's' : ''}</span>
+                  </div>
+                  <p className={`text-[12px] tabular-nums font-medium ${dayTotal >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                    {formatEuro(dayTotal)}
+                  </p>
+                </div>
+                <div className="border border-border/30 rounded-lg overflow-hidden mb-3">
+                  {group.transactions.map((tx, i) => (
+                    <div
+                      key={tx.id}
+                      className={`flex items-center gap-3 px-3 py-2.5 hover:bg-accent/30 transition-colors ${
+                        i < group.transactions.length - 1 ? 'border-b border-border/20' : ''
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] truncate">{tx.description}</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {tx.sourceAccount === 'revolut-holdings' ? 'Revolut' : 'Bunq'}
+                        </p>
+                      </div>
+                      <div className="shrink-0">
+                        {editingId === tx.id ? (
+                          <select
+                            autoFocus
+                            className="text-[13px] border border-border/50 rounded-lg px-2 py-1 bg-card text-foreground"
+                            defaultValue=""
+                            onChange={e => {
+                              const catId = parseInt(e.target.value, 10);
+                              if (catId) assignCategory(tx.id, catId, tx.description);
                             }}
+                            onBlur={() => setEditingId(null)}
                           >
-                            <span
-                              className="w-1.5 h-1.5 rounded-full"
-                              style={{ backgroundColor: categoryMap.get(tx.categoryId)?.color || undefined }}
-                            />
-                            {categoryMap.get(tx.categoryId)?.name}
-                          </span>
+                            <option value="" disabled>Kies categorie...</option>
+                            {categories.map(c => (
+                              <option key={c.id} value={c.id}>{c.name}</option>
+                            ))}
+                          </select>
                         ) : (
-                          <span className="text-muted-foreground/50 text-[11px]">+ categorie</span>
+                          <button onClick={() => setEditingId(tx.id)}>
+                            {tx.categoryId ? (
+                              <span
+                                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium"
+                                style={{
+                                  backgroundColor: `${categoryMap.get(tx.categoryId)?.color}18`,
+                                  color: categoryMap.get(tx.categoryId)?.color || undefined,
+                                }}
+                              >
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full"
+                                  style={{ backgroundColor: categoryMap.get(tx.categoryId)?.color || undefined }}
+                                />
+                                {categoryMap.get(tx.categoryId)?.name}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground/50 text-[11px]">+ categorie</span>
+                            )}
+                          </button>
                         )}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      </div>
+                      <p className={`text-[13px] font-medium tabular-nums shrink-0 w-24 text-right ${
+                        tx.amountCents >= 0 ? 'text-emerald-400' : ''
+                      }`}>
+                        {formatEuro(tx.amountCents)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

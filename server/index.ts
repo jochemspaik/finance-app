@@ -48,8 +48,13 @@ app.post('/api/import', (req, res) => {
     return;
   }
 
-  const result = importTransactions(db, txs, filename, sourceFormat, sourceAccount);
-  res.json(result);
+  try {
+    const result = importTransactions(db, txs, filename, sourceFormat, sourceAccount);
+    res.json(result);
+  } catch (err) {
+    console.error('Import failed:', err);
+    res.status(500).json({ error: 'Import mislukt op de server' });
+  }
 });
 
 // Get all transactions (newest first)
