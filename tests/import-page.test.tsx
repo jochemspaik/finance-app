@@ -57,16 +57,20 @@ function createFile(name: string, content: string): File {
 }
 
 function mockFetchSuccess(imported: number, skipped: number) {
+  const body = JSON.stringify({ imported, skipped, errors: [] });
   return vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ imported, skipped, errors: [] }),
+    json: async () => JSON.parse(body),
+    text: async () => body,
   });
 }
 
 function mockFetchError(message: string) {
+  const body = JSON.stringify({ error: message });
   return vi.fn().mockResolvedValue({
     ok: false,
-    json: async () => ({ error: message }),
+    json: async () => JSON.parse(body),
+    text: async () => body,
   });
 }
 
@@ -113,15 +117,19 @@ describe('ImportPage', () => {
 
   describe('sequential file processing', () => {
     it('processes multiple files and shows per-file results', async () => {
+      const body1 = JSON.stringify({ imported: 5, skipped: 1, errors: [] });
+      const body2 = JSON.stringify({ imported: 3, skipped: 0, errors: [] });
       const fetchMock = vi
         .fn()
         .mockResolvedValueOnce({
           ok: true,
-          json: async () => ({ imported: 5, skipped: 1, errors: [] }),
+          json: async () => JSON.parse(body1),
+          text: async () => body1,
         })
         .mockResolvedValueOnce({
           ok: true,
-          json: async () => ({ imported: 3, skipped: 0, errors: [] }),
+          json: async () => JSON.parse(body2),
+          text: async () => body2,
         });
       vi.stubGlobal('fetch', fetchMock);
 
@@ -150,15 +158,19 @@ describe('ImportPage', () => {
     });
 
     it('shows error for a failed file without breaking the batch', async () => {
+      const errBody = JSON.stringify({ error: 'Server error' });
+      const okBody = JSON.stringify({ imported: 3, skipped: 0, errors: [] });
       const fetchMock = vi
         .fn()
         .mockResolvedValueOnce({
           ok: false,
-          json: async () => ({ error: 'Server error' }),
+          json: async () => JSON.parse(errBody),
+          text: async () => errBody,
         })
         .mockResolvedValueOnce({
           ok: true,
-          json: async () => ({ imported: 3, skipped: 0, errors: [] }),
+          json: async () => JSON.parse(okBody),
+          text: async () => okBody,
         });
       vi.stubGlobal('fetch', fetchMock);
 

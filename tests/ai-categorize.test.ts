@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createTestDb, type TestDb } from './helpers/testDb.ts';
 import * as schema from '../server/db/schema.ts';
@@ -15,8 +16,8 @@ describe('AI categorization — pure functions', () => {
   describe('buildPrompt', () => {
     it('returns correct format with transactions, categories, rule context', () => {
       const transactions = [
-        { id: 1, description: 'Albert Heijn Purmerend', amountCents: -2500 },
-        { id: 2, description: 'Shell Tankstation', amountCents: -6500 },
+        { id: 1, date: '2025-01-01', description: 'Albert Heijn Purmerend', amountCents: -2500 },
+        { id: 2, date: '2025-01-02', description: 'Shell Tankstation', amountCents: -6500 },
       ];
       const ruleContext = 'albert heijn → Boodschappen';
 
@@ -34,8 +35,8 @@ describe('AI categorization — pure functions', () => {
 
     it('includes amounts in EUR format', () => {
       const transactions = [
-        { id: 1, description: 'Albert Heijn', amountCents: -2500 },
-        { id: 2, description: 'Salary', amountCents: 350000 },
+        { id: 1, date: '2025-01-01', description: 'Albert Heijn', amountCents: -2500 },
+        { id: 2, date: '2025-01-01', description: 'Salary', amountCents: 350000 },
       ];
 
       const { user } = buildPrompt(transactions, categoryNames, '');
@@ -47,7 +48,7 @@ describe('AI categorization — pure functions', () => {
 
     it('includes rule context string in system prompt', () => {
       const transactions = [
-        { id: 1, description: 'Test', amountCents: -100 },
+        { id: 1, date: '2025-01-01', description: 'Test', amountCents: -100 },
       ];
       const ruleContext = 'lidl → Boodschappen\nshell → Transport';
 
@@ -61,8 +62,8 @@ describe('AI categorization — pure functions', () => {
   describe('parseResponse', () => {
     it('maps valid Claude response to AiSuggestion[]', () => {
       const transactions = [
-        { id: 1, description: 'Albert Heijn Purmerend', amountCents: -2500 },
-        { id: 2, description: 'Shell Tankstation', amountCents: -6500 },
+        { id: 1, date: '2025-01-01', description: 'Albert Heijn Purmerend', amountCents: -2500 },
+        { id: 2, date: '2025-01-02', description: 'Shell Tankstation', amountCents: -6500 },
       ];
 
       const claudeResponse = {
@@ -84,6 +85,7 @@ describe('AI categorization — pure functions', () => {
       expect(suggestions).toHaveLength(2);
       expect(suggestions[0]).toEqual({
         transactionId: 1,
+        date: '2025-01-01',
         description: 'Albert Heijn Purmerend',
         amountCents: -2500,
         suggestedCategoryId: 1,
@@ -91,6 +93,7 @@ describe('AI categorization — pure functions', () => {
       });
       expect(suggestions[1]).toEqual({
         transactionId: 2,
+        date: '2025-01-02',
         description: 'Shell Tankstation',
         amountCents: -6500,
         suggestedCategoryId: 3,
@@ -100,7 +103,7 @@ describe('AI categorization — pure functions', () => {
 
     it('returns null for unknown category names (hallucination guard)', () => {
       const transactions = [
-        { id: 1, description: 'Mystery Store', amountCents: -1000 },
+        { id: 1, date: '2025-01-01', description: 'Mystery Store', amountCents: -1000 },
       ];
 
       const claudeResponse = {
@@ -123,7 +126,7 @@ describe('AI categorization — pure functions', () => {
 
     it('is case-insensitive on category name matching', () => {
       const transactions = [
-        { id: 1, description: 'Albert Heijn', amountCents: -2500 },
+        { id: 1, date: '2025-01-01', description: 'Albert Heijn', amountCents: -2500 },
       ];
 
       const claudeResponse = {
@@ -144,7 +147,7 @@ describe('AI categorization — pure functions', () => {
 
     it('handles empty results array', () => {
       const transactions = [
-        { id: 1, description: 'Test', amountCents: -100 },
+        { id: 1, date: '2025-01-01', description: 'Test', amountCents: -100 },
       ];
 
       const claudeResponse = { results: [] };
@@ -163,9 +166,9 @@ describe('AI categorization — pure functions', () => {
 
     it('handles missing transaction IDs in response', () => {
       const transactions = [
-        { id: 1, description: 'Albert Heijn', amountCents: -2500 },
-        { id: 2, description: 'Shell Tankstation', amountCents: -6500 },
-        { id: 3, description: 'Unknown Store', amountCents: -1000 },
+        { id: 1, date: '2025-01-01', description: 'Albert Heijn', amountCents: -2500 },
+        { id: 2, date: '2025-01-02', description: 'Shell Tankstation', amountCents: -6500 },
+        { id: 3, date: '2025-01-03', description: 'Unknown Store', amountCents: -1000 },
       ];
 
       // Claude only returns 2 of 3
@@ -192,7 +195,7 @@ describe('AI categorization — pure functions', () => {
 
     it('handles null category in response', () => {
       const transactions = [
-        { id: 1, description: 'Vague description', amountCents: -100 },
+        { id: 1, date: '2025-01-01', description: 'Vague description', amountCents: -100 },
       ];
 
       const claudeResponse = {
