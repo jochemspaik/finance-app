@@ -2,37 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { formatEuro, formatEuroCompact } from '@/lib/format';
-
-interface Category {
-  id: number;
-  name: string;
-  color: string | null;
-  isFixed: number;
-}
-
-interface CockpitData {
-  income: number;
-  fixedExpenses: number;
-  variableExpenses: number;
-  budget: number;
-  remaining: number;
-  uncategorizedCount: number;
-}
-
-interface Goal {
-  id: number;
-  name: string;
-  type: string;
-  targetCents: number | null;
-  currentCents: number;
-  monthlyTargetCents: number | null;
-  monthlyPaymentCents: number | null;
-  interestRate: number | null;
-  priority: number;
-  icon: string | null;
-  createdAt: string;
-}
+import { MonthSelector } from '@/components/MonthSelector';
+import { toast } from 'sonner';
+import { formatEuro, formatEuroCompact, formatMonth } from '@/lib/format';
+import type { Goal, CockpitData, Category } from '@/lib/types';
 
 function debtPayoffDate(currentCents: number, monthlyPaymentCents: number): string {
   if (!monthlyPaymentCents || monthlyPaymentCents <= 0) return 'onbekend';
@@ -60,12 +33,6 @@ function goalIcon(goal: Goal): string {
     case 'saving': return '\u{1F476}';
     default: return '\u{1F3AF}';
   }
-}
-
-function formatMonth(m: string): string {
-  const [year, month] = m.split('-');
-  const date = new Date(parseInt(year), parseInt(month) - 1);
-  return date.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
 }
 
 export default function CockpitPage() {
@@ -117,8 +84,6 @@ export default function CockpitPage() {
       .catch(() => setError('Cockpit data laden mislukt'));
   }, [selectedMonth]);
 
-  const monthIdx = months.indexOf(selectedMonth);
-
   // Exclude special categories from the fixed/variable toggle list
   const EXCLUDED_CATEGORIES = ['Transfer', 'Inkomen', 'Sparen/Beleggen'];
   const toggleableCategories = categories
@@ -127,16 +92,21 @@ export default function CockpitPage() {
 
   async function toggleFixed(cat: Category) {
     const newVal = cat.isFixed === 1 ? 0 : 1;
-    await fetch(`/api/categories/${cat.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isFixed: newVal }),
-    });
-    setCategories(prev => prev.map(c => c.id === cat.id ? { ...c, isFixed: newVal } : c));
-    // Refresh cockpit data to recalculate
-    if (selectedMonth) {
-      const r = await fetch(`/api/cockpit?month=${selectedMonth}`);
-      if (r.ok) setData(await r.json());
+    try {
+      const res = await fetch(`/api/categories/${cat.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isFixed: newVal }),
+      });
+      if (!res.ok) throw new Error(`${res.status}`);
+      setCategories(prev => prev.map(c => c.id === cat.id ? { ...c, isFixed: newVal } : c));
+      // Refresh cockpit data to recalculate
+      if (selectedMonth) {
+        const r = await fetch(`/api/cockpit?month=${selectedMonth}`);
+        if (r.ok) setData(await r.json());
+      }
+    } catch {
+      toast.error('Categorie bijwerken mislukt');
     }
   }
 
@@ -149,37 +119,7 @@ export default function CockpitPage() {
             <p className="text-[13px] text-muted-foreground capitalize">{formatMonth(selectedMonth)}</p>
           )}
         </div>
-        {months.length > 0 && (
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 p-0 rounded-lg"
-              disabled={monthIdx >= months.length - 1}
-              onClick={() => setSelectedMonth(months[monthIdx + 1])}
-            >
-              &larr;
-            </Button>
-            <select
-              className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1 bg-card text-foreground capitalize"
-              value={selectedMonth}
-              onChange={e => setSelectedMonth(e.target.value)}
-            >
-              {months.map(m => (
-                <option key={m} value={m}>{formatMonth(m)}</option>
-              ))}
-            </select>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 p-0 rounded-lg"
-              disabled={monthIdx <= 0}
-              onClick={() => setSelectedMonth(months[monthIdx - 1])}
-            >
-              &rarr;
-            </Button>
-          </div>
-        )}
+        <MonthSelector months={months} selectedMonth={selectedMonth} onSelect={setSelectedMonth} />
       </div>
 
       {error ? (

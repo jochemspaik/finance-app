@@ -8,7 +8,7 @@ import { importTransactions } from './import.ts';
 import { createRuleFromCorrection } from './categorize.ts';
 import { getDashboardData, getAvailableMonths, getAvailableAccounts, getTrendData, getCockpitData } from './dashboard.ts';
 import { aiCategorizeUncategorized, applyAiDecisions, validateDecisions, aiAvailable } from './ai-categorize.ts';
-import { getAllGoals, createGoal, updateGoal, deleteGoal, createSnapshot, getSnapshots } from './goals.ts';
+import { getAllGoals, createGoal, updateGoal, deleteGoal } from './goals.ts';
 import { getMonthlyPlan, closeMonth } from './monthly-close.ts';
 
 
@@ -40,15 +40,13 @@ app.post('/api/import', (req, res) => {
     return;
   }
 
-  const validFormats = ['revolut', 'bunq'];
-  if (!validFormats.includes(sourceFormat)) {
-    res.status(400).json({ error: `sourceFormat must be one of: ${validFormats.join(', ')}` });
+  if (sourceFormat !== 'bunq') {
+    res.status(400).json({ error: 'sourceFormat must be: bunq' });
     return;
   }
 
-  const validAccounts = ['revolut-holdings', 'bunq-prive'];
-  if (!validAccounts.includes(sourceAccount)) {
-    res.status(400).json({ error: `sourceAccount must be one of: ${validAccounts.join(', ')}` });
+  if (sourceAccount !== 'bunq-prive') {
+    res.status(400).json({ error: 'sourceAccount must be: bunq-prive' });
     return;
   }
 
@@ -176,9 +174,8 @@ app.get('/api/accounts', (_req, res) => {
 app.delete('/api/accounts/:account', (req, res) => {
   const account = req.params.account;
 
-  const validAccounts = ['revolut-holdings', 'bunq-prive'];
-  if (!validAccounts.includes(account)) {
-    res.status(400).json({ error: `Invalid account. Must be one of: ${validAccounts.join(', ')}` });
+  if (account !== 'bunq-prive') {
+    res.status(400).json({ error: 'Invalid account. Must be: bunq-prive' });
     return;
   }
 
@@ -295,7 +292,17 @@ app.post('/api/goals', (req, res) => {
     return;
   }
 
-  const goal = createGoal(db, { ...req.body, name: name.trim() });
+  const goal = createGoal(db, {
+    name: name.trim(),
+    type,
+    targetCents: typeof req.body.targetCents === 'number' ? req.body.targetCents : undefined,
+    currentCents: typeof req.body.currentCents === 'number' ? req.body.currentCents : undefined,
+    monthlyTargetCents: typeof req.body.monthlyTargetCents === 'number' ? req.body.monthlyTargetCents : undefined,
+    monthlyPaymentCents: typeof req.body.monthlyPaymentCents === 'number' ? req.body.monthlyPaymentCents : undefined,
+    interestRate: typeof req.body.interestRate === 'number' ? req.body.interestRate : undefined,
+    priority: typeof req.body.priority === 'number' ? req.body.priority : undefined,
+    icon: typeof req.body.icon === 'string' ? req.body.icon : undefined,
+  });
   res.status(201).json(goal);
 });
 
@@ -306,7 +313,32 @@ app.put('/api/goals/:id', (req, res) => {
     return;
   }
 
-  const updated = updateGoal(db, id, req.body);
+  const body = req.body ?? {};
+  const updates: Record<string, unknown> = {};
+  if (typeof body.name === 'string' && body.name.trim()) updates.name = body.name.trim();
+  if (typeof body.type === 'string') {
+    const validTypes = ['buffer', 'debt', 'saving', 'pension', 'investment'];
+    if (validTypes.includes(body.type)) updates.type = body.type;
+  }
+  if (typeof body.targetCents === 'number') updates.targetCents = body.targetCents;
+  if (body.targetCents === null) updates.targetCents = null;
+  if (typeof body.currentCents === 'number') updates.currentCents = body.currentCents;
+  if (typeof body.monthlyTargetCents === 'number') updates.monthlyTargetCents = body.monthlyTargetCents;
+  if (body.monthlyTargetCents === null) updates.monthlyTargetCents = null;
+  if (typeof body.monthlyPaymentCents === 'number') updates.monthlyPaymentCents = body.monthlyPaymentCents;
+  if (body.monthlyPaymentCents === null) updates.monthlyPaymentCents = null;
+  if (typeof body.interestRate === 'number') updates.interestRate = body.interestRate;
+  if (body.interestRate === null) updates.interestRate = null;
+  if (typeof body.priority === 'number') updates.priority = body.priority;
+  if (typeof body.icon === 'string') updates.icon = body.icon;
+  if (body.icon === null) updates.icon = null;
+
+  if (Object.keys(updates).length === 0) {
+    res.status(400).json({ error: 'No valid fields to update' });
+    return;
+  }
+
+  const updated = updateGoal(db, id, updates);
   if (!updated) {
     res.status(404).json({ error: 'Goal not found' });
     return;
@@ -323,44 +355,6 @@ app.delete('/api/goals/:id', (req, res) => {
 
   const result = deleteGoal(db, id);
   res.json(result);
-});
-
-app.post('/api/goals/:id/snapshots', (req, res) => {
-  const goalId = parseInt(req.params.id, 10);
-  if (isNaN(goalId) || goalId <= 0) {
-    res.status(400).json({ error: 'Invalid goal ID' });
-    return;
-  }
-
-  const { month, amountCents } = req.body ?? {};
-
-  if (typeof month !== 'string' || !/^\d{4}-\d{2}$/.test(month)) {
-    res.status(400).json({ error: 'month must be in YYYY-MM format' });
-    return;
-  }
-
-  if (typeof amountCents !== 'number') {
-    res.status(400).json({ error: 'amountCents must be a number' });
-    return;
-  }
-
-  try {
-    const snap = createSnapshot(db, goalId, month, amountCents);
-    res.status(201).json(snap);
-  } catch (err) {
-    res.status(409).json({ error: 'Snapshot already exists for this goal and month' });
-  }
-});
-
-app.get('/api/goals/:id/snapshots', (req, res) => {
-  const goalId = parseInt(req.params.id, 10);
-  if (isNaN(goalId) || goalId <= 0) {
-    res.status(400).json({ error: 'Invalid goal ID' });
-    return;
-  }
-
-  const snapshots = getSnapshots(db, goalId);
-  res.json(snapshots);
 });
 
 // Monthly close
@@ -392,6 +386,16 @@ app.post('/api/monthly-close', (req, res) => {
       res.status(400).json({ error: 'Each goalStanding must have numeric goalId and amountCents' });
       return;
     }
+  }
+
+  if (nextMonthBudget !== undefined && typeof nextMonthBudget !== 'number') {
+    res.status(400).json({ error: 'nextMonthBudget must be a number' });
+    return;
+  }
+
+  if (notes !== undefined && typeof notes !== 'string') {
+    res.status(400).json({ error: 'notes must be a string' });
+    return;
   }
 
   try {

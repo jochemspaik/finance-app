@@ -100,5 +100,11 @@ sqlite.pragma('journal_mode = WAL');
 sqlite.pragma('foreign_keys = ON');
 sqlite.exec(DDL);
 
+// Migrations: add columns that may be missing from older databases
+const cols = sqlite.prepare("PRAGMA table_info('categories')").all() as { name: string }[];
+if (!cols.some(c => c.name === 'is_fixed')) {
+  sqlite.exec("ALTER TABLE categories ADD COLUMN is_fixed INTEGER NOT NULL DEFAULT 0");
+}
+
 export const db = drizzle({ client: sqlite, schema });
 export type Db = typeof db;

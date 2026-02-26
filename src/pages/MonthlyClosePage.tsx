@@ -2,55 +2,24 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { formatEuro } from '@/lib/format';
-
-interface CockpitData {
-  income: number;
-  fixedExpenses: number;
-  variableExpenses: number;
-  budget: number;
-  remaining: number;
-  uncategorizedCount: number;
-}
-
-interface Goal {
-  id: number;
-  name: string;
-  type: string;
-  targetCents: number | null;
-  currentCents: number;
-  monthlyTargetCents: number | null;
-  monthlyPaymentCents: number | null;
-  interestRate: number | null;
-  priority: number;
-  icon: string | null;
-}
-
-interface MonthlyPlan {
-  id: number;
-  month: string;
-  plannedVariableBudgetCents: number | null;
-  notes: string | null;
-  closedAt: string | null;
-}
-
-function formatMonth(m: string): string {
-  const [year, month] = m.split('-');
-  const date = new Date(parseInt(year), parseInt(month) - 1);
-  return date.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
-}
+import { MonthSelector } from '@/components/MonthSelector';
+import { toast } from 'sonner';
+import { formatEuro, formatMonth } from '@/lib/format';
+import type { CockpitData, Goal, MonthlyPlan } from '@/lib/types';
 
 export default function MonthlyClosePage() {
   const [months, setMonths] = useState<string[]>([]);
   const [selectedMonth, setSelectedMonth] = useState('');
   const [cockpitData, setCockpitData] = useState<CockpitData | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
+  const [goalsLoaded, setGoalsLoaded] = useState(false);
   const [standings, setStandings] = useState<Record<number, string>>({});
   const [nextBudget, setNextBudget] = useState('');
   const [notes, setNotes] = useState('');
   const [closing, setClosing] = useState(false);
   const [closed, setClosed] = useState(false);
   const [plan, setPlan] = useState<MonthlyPlan | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   // Load months and goals on mount
   useEffect(() => {
@@ -63,7 +32,7 @@ export default function MonthlyClosePage() {
         setMonths(m);
         if (m.length > 0) setSelectedMonth(m[0]);
       })
-      .catch(() => {});
+      .catch(() => setError('Kan geen verbinding maken met de server'));
 
     fetch('/api/goals')
       .then(r => {
@@ -72,13 +41,14 @@ export default function MonthlyClosePage() {
       })
       .then((g: Goal[]) => {
         setGoals(g);
+        setGoalsLoaded(true);
         const initial: Record<number, string> = {};
         for (const goal of g) {
           initial[goal.id] = String(goal.currentCents / 100);
         }
         setStandings(initial);
       })
-      .catch(() => {});
+      .catch(() => setError('Kan doelen niet laden'));
   }, []);
 
   // Load cockpit data and plan when month changes
@@ -96,7 +66,7 @@ export default function MonthlyClosePage() {
         setCockpitData(d);
         setNextBudget(String(d.budget / 100));
       })
-      .catch(() => {});
+      .catch(() => setError('Cockpit data laden mislukt'));
 
     fetch(`/api/monthly-plan?month=${selectedMonth}`)
       .then(r => {
@@ -110,33 +80,39 @@ export default function MonthlyClosePage() {
       .catch(() => {});
   }, [selectedMonth]);
 
-  const monthIdx = months.indexOf(selectedMonth);
-
   async function handleClose() {
     setClosing(true);
-    const goalStandings = goals.map(g => ({
-      goalId: g.id,
-      amountCents: Math.round(parseFloat(standings[g.id] || '0') * 100),
-    }));
+    try {
+      const goalStandings = goals.map(g => ({
+        goalId: g.id,
+        amountCents: Math.round(parseFloat(standings[g.id] || '0') * 100),
+      }));
 
-    const res = await fetch('/api/monthly-close', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        month: selectedMonth,
-        goalStandings,
-        nextMonthBudget: nextBudget ? Math.round(parseFloat(nextBudget) * 100) : undefined,
-        notes: notes || undefined,
-      }),
-    });
+      const res = await fetch('/api/monthly-close', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          month: selectedMonth,
+          goalStandings,
+          nextMonthBudget: nextBudget ? Math.round(parseFloat(nextBudget) * 100) : undefined,
+          notes: notes || undefined,
+        }),
+      });
 
-    if (res.ok) {
-      setClosed(true);
+      if (res.ok) {
+        setClosed(true);
+        toast.success('Maand afgesloten');
+      } else {
+        toast.error('Afsluiten mislukt');
+      }
+    } catch {
+      toast.error('Afsluiten mislukt');
+    } finally {
+      setClosing(false);
     }
-    setClosing(false);
   }
 
-  const loaded = cockpitData && goals.length > 0;
+  const loaded = cockpitData && goalsLoaded;
 
   return (
     <div className="p-6 pt-8">
@@ -147,41 +123,12 @@ export default function MonthlyClosePage() {
             <p className="text-[13px] text-muted-foreground capitalize">{formatMonth(selectedMonth)}</p>
           )}
         </div>
-        {months.length > 0 && (
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 p-0 rounded-lg"
-              disabled={monthIdx >= months.length - 1}
-              onClick={() => setSelectedMonth(months[monthIdx + 1])}
-            >
-              &larr;
-            </Button>
-            <select
-              role="combobox"
-              className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1 bg-card text-foreground capitalize"
-              value={selectedMonth}
-              onChange={e => setSelectedMonth(e.target.value)}
-            >
-              {months.map(m => (
-                <option key={m} value={m}>{formatMonth(m)}</option>
-              ))}
-            </select>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 p-0 rounded-lg"
-              disabled={monthIdx <= 0}
-              onClick={() => setSelectedMonth(months[monthIdx - 1])}
-            >
-              &rarr;
-            </Button>
-          </div>
-        )}
+        <MonthSelector months={months} selectedMonth={selectedMonth} onSelect={setSelectedMonth} />
       </div>
 
-      {!loaded ? (
+      {error ? (
+        <p className="text-[13px] text-red-400">{error}</p>
+      ) : !loaded ? (
         <p className="text-[13px] text-muted-foreground">Laden...</p>
       ) : closed ? (
         <div className="space-y-4">
