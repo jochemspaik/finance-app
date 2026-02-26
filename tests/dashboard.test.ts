@@ -69,7 +69,7 @@ describe('dashboard queries', () => {
       insertTx('2025-01-20', -3000, groceryId);
 
       const data = getDashboardData(db, '2025-01');
-      const uncategorized = data.categoryBreakdown.find(c => c.name === 'Uncategorized');
+      const uncategorized = data.categoryBreakdown.find(c => c.name === 'Ongecategoriseerd');
       expect(uncategorized).toBeDefined();
       expect(uncategorized!.totalCents).toBe(-5000);
     });

@@ -11,6 +11,7 @@ export const DDL = `
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     color TEXT,
+    is_fixed INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
   );
 
@@ -55,6 +56,43 @@ export const DDL = `
 
   CREATE UNIQUE INDEX IF NOT EXISTS rules_pattern_category_unique
     ON categorization_rules(pattern, match_type, category_id);
+
+  CREATE TABLE IF NOT EXISTS goals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    target_cents INTEGER,
+    current_cents INTEGER NOT NULL DEFAULT 0,
+    monthly_target_cents INTEGER,
+    monthly_payment_cents INTEGER,
+    interest_rate REAL,
+    priority INTEGER NOT NULL DEFAULT 0,
+    icon TEXT,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  );
+
+  CREATE TABLE IF NOT EXISTS goal_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    goal_id INTEGER NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+    month TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS goal_snapshots_goal_month_unique
+    ON goal_snapshots(goal_id, month);
+
+  CREATE TABLE IF NOT EXISTS monthly_plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    month TEXT NOT NULL,
+    planned_variable_budget_cents INTEGER,
+    notes TEXT,
+    closed_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS monthly_plans_month_unique
+    ON monthly_plans(month);
 `;
 
 const sqlite = new Database('finance.db');
