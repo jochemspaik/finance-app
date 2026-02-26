@@ -3,12 +3,12 @@ export interface NormalizedTransaction {
   description: string;
   amountCents: number;        // negative = expense
   currency: string;           // 'EUR'
-  sourceAccount: 'revolut-holdings' | 'bunq-prive';
+  sourceAccount: 'bunq-prive';
   dedupInput: string;         // string that gets hashed for dedup
   rawData: string;            // JSON of original row
 }
 
-export type CsvFormat = 'revolut' | 'bunq';
+export type CsvFormat = 'bunq';
 
 export interface ParseResult {
   transactions: NormalizedTransaction[];

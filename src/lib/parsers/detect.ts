@@ -8,13 +8,9 @@ export function detectFormat(csv: string): CsvFormat {
     throw new Error('Empty CSV input');
   }
 
-  if (firstLine.includes('Date started (UTC)')) {
-    return 'revolut';
-  }
-
   if (firstLine.includes('Interest Date')) {
     return 'bunq';
   }
 
-  throw new Error('Onbekend CSV-formaat. Alleen Revolut en Bunq bestanden worden ondersteund.');
+  throw new Error('Onbekend CSV-formaat. Alleen Bunq bestanden worden ondersteund.');
 }

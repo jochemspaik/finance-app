@@ -108,16 +108,16 @@ describe('getCockpitData', () => {
   it('account filter works', () => {
     insertTx('2025-01-01', 200000, null, 'bunq-prive');
     insertTx('2025-01-15', -5000, groceryId, 'bunq-prive');
-    insertTx('2025-01-01', 100000, null, 'revolut-holdings');
-    insertTx('2025-01-15', -3000, groceryId, 'revolut-holdings');
+    insertTx('2025-01-01', 100000, null, 'other-account');
+    insertTx('2025-01-15', -3000, groceryId, 'other-account');
 
     const bunq = getCockpitData(db, '2025-01', 'bunq-prive');
     expect(bunq.income).toBe(200000);
     expect(bunq.variableExpenses).toBe(-5000);
 
-    const revolut = getCockpitData(db, '2025-01', 'revolut-holdings');
-    expect(revolut.income).toBe(100000);
-    expect(revolut.variableExpenses).toBe(-3000);
+    const other = getCockpitData(db, '2025-01', 'other-account');
+    expect(other.income).toBe(100000);
+    expect(other.variableExpenses).toBe(-3000);
   });
 
   it('uncategorizedCount is correct', () => {

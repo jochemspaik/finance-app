@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { parseCSV, detectFormat } from '@/lib/parsers';
+import { parseCSV } from '@/lib/parsers';
 
 interface ImportResult {
   imported: number;
@@ -30,7 +30,6 @@ export default function ImportPage() {
   async function processFile(file: File): Promise<FileResult> {
     try {
       const text = await file.text();
-      const format = detectFormat(text);
       const { transactions, errors: parseErrors } = parseCSV(text);
 
       if (parseErrors.length > 0) {
@@ -41,16 +40,14 @@ export default function ImportPage() {
         return { filename: file.name, status: 'success', imported: 0, skipped: 0 };
       }
 
-      const sourceAccount = format === 'revolut' ? 'revolut-holdings' : 'bunq-prive';
-
       const res = await fetch('/api/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           transactions,
           filename: file.name,
-          sourceFormat: format,
-          sourceAccount,
+          sourceFormat: 'bunq',
+          sourceAccount: 'bunq-prive',
         }),
       });
 
@@ -142,7 +139,7 @@ export default function ImportPage() {
     <div className="p-6 pt-8">
       <h1 className="text-lg font-semibold tracking-tight mb-1">Import</h1>
       <p className="text-[13px] text-muted-foreground mb-6">
-        Upload een CSV-export van Revolut of Bunq.
+        Upload een CSV-export van Bunq.
       </p>
 
       <Card className="p-5 max-w-md border-border/50">
