@@ -1,3 +1,5 @@
+import dotenv from 'dotenv';
+dotenv.config({ override: true });
 import Anthropic from '@anthropic-ai/sdk';
 import { eq, isNull, and } from 'drizzle-orm';
 import type { Db } from './db/index.ts';
