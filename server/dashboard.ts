@@ -192,6 +192,86 @@ export function getAvailableAccounts(db: Db): string[] {
   return rows.map(r => r.account);
 }
 
+interface CockpitData {
+  income: number;           // sum of positive transactions (cents)
+  fixedExpenses: number;    // sum of negative transactions where category.is_fixed = 1 (negative number)
+  variableExpenses: number; // sum of negative transactions where category.is_fixed = 0 or uncategorized (negative number)
+  budget: number;           // income - |fixedExpenses|
+  remaining: number;        // budget - |variableExpenses|
+  uncategorizedCount: number;
+}
+
+export function getCockpitData(db: Db, month: string, account?: string): CockpitData {
+  // Find the Transfer category ID to exclude
+  const transferCat = db.select({ id: schema.categories.id })
+    .from(schema.categories)
+    .where(eq(schema.categories.name, 'Transfer'))
+    .all();
+  const transferId = transferCat.length > 0 ? transferCat[0].id : -1;
+
+  // Get all transactions for this month, excluding Transfer
+  const monthPrefix = `${month}%`;
+  const conditions = [
+    sql`${schema.transactions.date} LIKE ${monthPrefix}`,
+    or(
+      isNull(schema.transactions.categoryId),
+      ne(schema.transactions.categoryId, transferId),
+    ),
+  ];
+  if (account) {
+    conditions.push(eq(schema.transactions.sourceAccount, account));
+  }
+
+  const rows = db.select({
+    categoryId: schema.transactions.categoryId,
+    amountCents: schema.transactions.amountCents,
+  })
+    .from(schema.transactions)
+    .where(and(...conditions))
+    .all();
+
+  // Build a map of category id -> isFixed
+  const allCategories = db.select({ id: schema.categories.id, isFixed: schema.categories.isFixed })
+    .from(schema.categories)
+    .all();
+  const fixedMap = new Map(allCategories.map(c => [c.id, c.isFixed] as const));
+
+  let income = 0;
+  let fixedExpenses = 0;
+  let variableExpenses = 0;
+  let uncategorizedCount = 0;
+
+  for (const row of rows) {
+    if (row.amountCents >= 0) {
+      income += row.amountCents;
+    } else {
+      // Negative transaction: check if fixed or variable
+      const isFixed = row.categoryId !== null ? fixedMap.get(row.categoryId) : undefined;
+      if (isFixed === 1) {
+        fixedExpenses += row.amountCents;
+      } else {
+        variableExpenses += row.amountCents;
+      }
+    }
+
+    if (row.categoryId === null && row.amountCents < 0) {
+      uncategorizedCount++;
+    }
+  }
+
+  const budget = income - Math.abs(fixedExpenses);
+  const remaining = budget - Math.abs(variableExpenses);
+
+  return {
+    income,
+    fixedExpenses,
+    variableExpenses,
+    budget,
+    remaining,
+    uncategorizedCount,
+  };
+}
+
 export function getTrendData(db: Db, monthCount: number, account?: string): TrendMonth[] {
   const months = getAvailableMonths(db, account).slice(0, monthCount).reverse();
   return months.map(month => {
