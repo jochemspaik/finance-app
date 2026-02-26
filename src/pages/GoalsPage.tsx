@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { formatEuro } from '@/lib/format';
 import type { Goal } from '@/lib/types';
@@ -311,7 +312,19 @@ export default function GoalsPage() {
           )}
 
           {goals.length === 0 && !isEditing ? (
-            <p className="text-[13px] text-muted-foreground">Geen doelen. Maak een nieuw doel aan.</p>
+            <Card className="p-6 border-dashed border-border/50">
+              <p className="text-[13px] font-medium mb-1">Stel financiële doelen in</p>
+              <p className="text-[13px] text-muted-foreground mb-4">
+                Houd je spaardoelen, schulden en investeringen bij.
+              </p>
+              <Button
+                size="sm"
+                className="rounded-lg text-[13px] h-7"
+                onClick={startCreate}
+              >
+                + Nieuw doel
+              </Button>
+            </Card>
           ) : (
             <div className="border border-border/30 rounded-lg overflow-hidden">
               {goals.map((goal, i) => (

@@ -23,6 +23,7 @@ function NavBar() {
         <NavLink to="/" end className={linkClass}>Cockpit</NavLink>
         <NavLink to="/analyse" className={linkClass}>Analyse</NavLink>
         <NavLink to="/transactions" className={linkClass}>Transacties</NavLink>
+        <NavLink to="/goals" className={linkClass}>Doelen</NavLink>
         <NavLink to="/import" className={linkClass}>Import</NavLink>
       </div>
     </nav>

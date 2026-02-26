@@ -52,21 +52,37 @@ function createFile(name: string, content: string): File {
   return new File([content], name, { type: 'text/csv' });
 }
 
+const EMPTY_IMPORTS_RESPONSE = {
+  ok: true,
+  json: async () => [],
+  text: async () => '[]',
+};
+
 function mockFetchSuccess(imported: number, skipped: number) {
   const body = JSON.stringify({ imported, skipped, errors: [] });
-  return vi.fn().mockResolvedValue({
-    ok: true,
-    json: async () => JSON.parse(body),
-    text: async () => body,
+  return vi.fn().mockImplementation((url: string) => {
+    if (url.includes('/api/imports')) {
+      return Promise.resolve(EMPTY_IMPORTS_RESPONSE);
+    }
+    return Promise.resolve({
+      ok: true,
+      json: async () => JSON.parse(body),
+      text: async () => body,
+    });
   });
 }
 
 function mockFetchError(message: string) {
   const body = JSON.stringify({ error: message });
-  return vi.fn().mockResolvedValue({
-    ok: false,
-    json: async () => JSON.parse(body),
-    text: async () => body,
+  return vi.fn().mockImplementation((url: string) => {
+    if (url.includes('/api/imports')) {
+      return Promise.resolve(EMPTY_IMPORTS_RESPONSE);
+    }
+    return Promise.resolve({
+      ok: false,
+      json: async () => JSON.parse(body),
+      text: async () => body,
+    });
   });
 }
 
@@ -115,18 +131,17 @@ describe('ImportPage', () => {
     it('processes multiple files and shows per-file results', async () => {
       const body1 = JSON.stringify({ imported: 5, skipped: 1, errors: [] });
       const body2 = JSON.stringify({ imported: 3, skipped: 0, errors: [] });
-      const fetchMock = vi
-        .fn()
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => JSON.parse(body1),
-          text: async () => body1,
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => JSON.parse(body2),
-          text: async () => body2,
-        });
+      const importResponses = [
+        { ok: true, json: async () => JSON.parse(body1), text: async () => body1 },
+        { ok: true, json: async () => JSON.parse(body2), text: async () => body2 },
+      ];
+      let importCallIdx = 0;
+      const fetchMock = vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/api/imports')) {
+          return Promise.resolve(EMPTY_IMPORTS_RESPONSE);
+        }
+        return Promise.resolve(importResponses[importCallIdx++]);
+      });
       vi.stubGlobal('fetch', fetchMock);
 
       renderImportPage();
@@ -150,24 +165,26 @@ describe('ImportPage', () => {
         expect(screen.getByText(/3 ge.mporteerd/)).toBeInTheDocument();
       });
 
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const importCalls = fetchMock.mock.calls.filter(
+        ([url]: [string]) => url.includes('/api/import') && !url.includes('/api/imports'),
+      );
+      expect(importCalls).toHaveLength(2);
     });
 
     it('shows error for a failed file without breaking the batch', async () => {
       const errBody = JSON.stringify({ error: 'Server error' });
       const okBody = JSON.stringify({ imported: 3, skipped: 0, errors: [] });
-      const fetchMock = vi
-        .fn()
-        .mockResolvedValueOnce({
-          ok: false,
-          json: async () => JSON.parse(errBody),
-          text: async () => errBody,
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => JSON.parse(okBody),
-          text: async () => okBody,
-        });
+      const importResponses = [
+        { ok: false, json: async () => JSON.parse(errBody), text: async () => errBody },
+        { ok: true, json: async () => JSON.parse(okBody), text: async () => okBody },
+      ];
+      let importCallIdx = 0;
+      const fetchMock = vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/api/imports')) {
+          return Promise.resolve(EMPTY_IMPORTS_RESPONSE);
+        }
+        return Promise.resolve(importResponses[importCallIdx++]);
+      });
       vi.stubGlobal('fetch', fetchMock);
 
       renderImportPage();
@@ -210,8 +227,11 @@ describe('ImportPage', () => {
         expect(screen.getByText(/good\.csv/)).toBeInTheDocument();
       });
 
-      // Only the good file should have triggered a fetch
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      // Only the good file should have triggered an import fetch
+      const importCalls = fetchMock.mock.calls.filter(
+        ([url]: [string]) => url.includes('/api/import') && !url.includes('/api/imports'),
+      );
+      expect(importCalls).toHaveLength(1);
     });
   });
 

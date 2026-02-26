@@ -59,6 +59,12 @@ app.post('/api/import', (req, res) => {
   }
 });
 
+// Import history
+app.get('/api/imports', (_req, res) => {
+  const rows = db.select().from(imports).orderBy(desc(imports.importedAt)).all();
+  res.json(rows);
+});
+
 // Get all transactions (newest first)
 app.get('/api/transactions', (_req, res) => {
   const rows = db.select({

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { MonthSelector } from '@/components/MonthSelector';
 import { toast } from 'sonner';
 import { formatEuro, formatMonth } from '@/lib/format';
@@ -159,7 +160,15 @@ export default function TransactionsPage() {
       {error ? (
         <p className="text-[13px] text-red-400">{error}</p>
       ) : transactions.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">Geen transacties. Importeer eerst een CSV-bestand.</p>
+        <Card className="p-6 border-dashed border-border/50">
+          <p className="text-[13px] font-medium mb-1">Nog geen transacties</p>
+          <p className="text-[13px] text-muted-foreground mb-4">
+            Importeer een CSV-bestand om je transacties te bekijken.
+          </p>
+          <Button asChild size="sm" className="rounded-lg text-[13px] h-7">
+            <Link to="/import">Transacties importeren</Link>
+          </Button>
+        </Card>
       ) : (
         <div className="space-y-1">
           {dayGroups.map(group => {

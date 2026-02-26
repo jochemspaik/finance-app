@@ -125,9 +125,19 @@ export default function CockpitPage() {
       {error ? (
         <p className="text-[13px] text-red-400">{error}</p>
       ) : !data ? (
-        <p className="text-[13px] text-muted-foreground">
-          {monthsLoaded && months.length === 0 ? 'Geen data. Importeer eerst transacties.' : 'Laden...'}
-        </p>
+        monthsLoaded && months.length === 0 ? (
+          <Card className="p-6 border-dashed border-border/50">
+            <p className="text-[13px] font-medium mb-1">Welkom bij Finance</p>
+            <p className="text-[13px] text-muted-foreground mb-4">
+              Importeer je eerste banktransacties om je cockpit te vullen.
+            </p>
+            <Button asChild size="sm" className="rounded-lg text-[13px] h-7">
+              <Link to="/import">Transacties importeren</Link>
+            </Button>
+          </Card>
+        ) : (
+          <p className="text-[13px] text-muted-foreground">Laden...</p>
+        )
       ) : (
         <div className="space-y-6">
           {/* Hero: Nog te besteden / Budget overschreden */}

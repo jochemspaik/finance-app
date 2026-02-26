@@ -101,7 +101,7 @@ describe('GoalsPage', () => {
       renderGoalsPage();
 
       await waitFor(() => {
-        expect(screen.getByText(/geen doelen/i)).toBeInTheDocument();
+        expect(screen.getByText(/stel financiële doelen in/i)).toBeInTheDocument();
       });
     });
   });
