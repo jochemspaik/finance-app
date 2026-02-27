@@ -37,6 +37,7 @@ export default function ImportPage() {
   const [results, setResults] = useState<FileResult[]>([]);
   const [dragging, setDragging] = useState(false);
   const [importHistory, setImportHistory] = useState<ImportRecord[]>([]);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   useEffect(() => {
     fetch('/api/imports')
@@ -157,6 +158,33 @@ export default function ImportPage() {
     }
   }
 
+  async function handleBunqSync() {
+    setIsSyncing(true);
+    try {
+      const res = await fetch('/api/sync/bunq', { method: 'POST' });
+      const data = await res.json();
+
+      if (!res.ok) {
+        toast.error(data.error ?? 'Synchronisatie mislukt');
+        return;
+      }
+
+      if (data.imported > 0) {
+        toast.success(`${data.imported} nieuwe transacties opgehaald (${data.skipped} overgeslagen)`);
+        navigate('/review');
+      } else {
+        toast.success(`Alles is al up-to-date (${data.fetched} opgehaald, ${data.skipped} overgeslagen)`);
+      }
+
+      // Refresh import history
+      fetch('/api/imports').then(r => r.json()).then(setImportHistory).catch(() => {});
+    } catch {
+      toast.error('Kan geen verbinding maken met Bunq');
+    } finally {
+      setIsSyncing(false);
+    }
+  }
+
   const totalImported = results.reduce((sum, r) => sum + (r.imported ?? 0), 0);
 
   return (
@@ -166,7 +194,31 @@ export default function ImportPage() {
         Exporteer je transacties vanuit de Bunq app als CSV. Duplicaten worden automatisch overgeslagen.
       </p>
 
+      <Card className="p-5 max-w-md border-border/50 mb-6">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <p className="text-[13px] font-medium">Bunq Live Sync</p>
+            <p className="text-[11px] text-muted-foreground">Haal de laatste 14 dagen op via de Bunq API</p>
+          </div>
+        </div>
+        <Button
+          onClick={handleBunqSync}
+          disabled={isSyncing}
+          className="w-full rounded-lg"
+        >
+          {isSyncing ? (
+            <span className="flex items-center gap-2">
+              <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+              Bezig met ophalen van je Bunq transacties...
+            </span>
+          ) : (
+            'Synchroniseer met Bunq'
+          )}
+        </Button>
+      </Card>
+
       <Card className="p-5 max-w-md border-border/50">
+        <p className="text-[11px] text-muted-foreground mb-3">Of importeer handmatig via CSV</p>
         <div
           data-testid="drop-zone"
           onClick={() => fileRef.current?.click()}

@@ -52,12 +52,19 @@ export default function CockpitPage() {
   const [error, setError] = useState<string | null>(null);
   const [monthsLoaded, setMonthsLoaded] = useState(false);
   const [lastImport, setLastImport] = useState<string | null>(null);
+  const [lastSync, setLastSync] = useState<string | null>(null);
 
   useEffect(() => {
     fetch('/api/imports')
       .then(r => r.json())
       .then((rows: { importedAt: string }[]) => {
         if (rows.length > 0) setLastImport(rows[0].importedAt);
+      })
+      .catch(() => {});
+    fetch('/api/sync/last')
+      .then(r => r.json())
+      .then((log: { status: string; createdAt: string } | null) => {
+        if (log && log.status === 'success') setLastSync(log.createdAt);
       })
       .catch(() => {});
     fetch('/api/dashboard/months')
@@ -275,9 +282,12 @@ export default function CockpitPage() {
           <Card className="p-4 border-border/50 flex items-center justify-between">
             <div>
               <p className="text-[13px] font-medium">Klaar met deze maand?</p>
-              {lastImport && (
+              {(lastSync || lastImport) && (
                 <p className="text-[11px] text-muted-foreground">
-                  Laatste import: {new Date(lastImport).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })}
+                  {lastSync
+                    ? `Laatste sync: ${new Date(lastSync).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`
+                    : `Laatste import: ${new Date(lastImport!).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })}`
+                  }
                 </p>
               )}
             </div>

@@ -50,6 +50,17 @@ export const categorizationRules = sqliteTable('categorization_rules', {
   uniqueIndex('rules_pattern_category_unique').on(table.pattern, table.matchType, table.categoryId),
 ]);
 
+// --- Sync logs ---
+
+export const syncLogs = sqliteTable('sync_logs', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  source: text('source').notNull(), // 'bunq'
+  status: text('status').notNull(), // 'success' | 'error'
+  transactionsFetched: integer('transactions_fetched'),
+  errorMessage: text('error_message'),
+  createdAt: text('created_at').default(sql`(CURRENT_TIMESTAMP)`).notNull(),
+});
+
 // --- V3: Financieel Cockpit ---
 
 // Goals/pots — tracks financial targets

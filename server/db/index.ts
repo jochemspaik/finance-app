@@ -57,6 +57,15 @@ export const DDL = `
   CREATE UNIQUE INDEX IF NOT EXISTS rules_pattern_category_unique
     ON categorization_rules(pattern, match_type, category_id);
 
+  CREATE TABLE IF NOT EXISTS sync_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source TEXT NOT NULL,
+    status TEXT NOT NULL,
+    transactions_fetched INTEGER,
+    error_message TEXT,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  );
+
   CREATE TABLE IF NOT EXISTS goals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,

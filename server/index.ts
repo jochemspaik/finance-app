@@ -5,11 +5,13 @@ import { seedCategories, seedGoals, backfillFixedCategories } from './db/seed.ts
 import { eq, desc, sql } from 'drizzle-orm';
 import { categories, transactions, imports } from './db/schema.ts';
 import { importTransactions } from './import.ts';
-import { createRuleFromCorrection } from './categorize.ts';
+import { createRuleFromCorrection, applyCategorizationRules } from './categorize.ts';
 import { getDashboardData, getAvailableMonths, getAvailableAccounts, getTrendData, getCockpitData } from './dashboard.ts';
 import { aiCategorizeUncategorized, applyAiDecisions, validateDecisions, aiAvailable } from './ai-categorize.ts';
 import { getAllGoals, createGoal, updateGoal, deleteGoal } from './goals.ts';
 import { getMonthlyPlan, closeMonth } from './monthly-close.ts';
+import { fetchRecentBunqTransactions, bunqConfigured } from './bunq-client.ts';
+import { syncLogs } from './db/schema.ts';
 
 
 const app = express();
@@ -411,6 +413,56 @@ app.post('/api/monthly-close', (req, res) => {
     console.error('Monthly close failed:', err);
     res.status(500).json({ error: 'Monthly close failed' });
   }
+});
+
+// --- Bunq Sync ---
+
+app.post('/api/sync/bunq', async (_req, res) => {
+  if (!bunqConfigured()) {
+    res.status(503).json({ error: 'BUNQ_API_KEY niet geconfigureerd' });
+    return;
+  }
+
+  try {
+    const transactions = await fetchRecentBunqTransactions(14);
+
+    const result = importTransactions(db, transactions, 'bunq-api-sync', 'bunq', 'bunq-prive');
+
+    applyCategorizationRules(db);
+
+    db.insert(syncLogs).values({
+      source: 'bunq',
+      status: 'success',
+      transactionsFetched: transactions.length,
+    }).run();
+
+    res.json({
+      fetched: transactions.length,
+      imported: result.imported,
+      skipped: result.skipped,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('Bunq sync failed:', message);
+
+    db.insert(syncLogs).values({
+      source: 'bunq',
+      status: 'error',
+      errorMessage: message,
+    }).run();
+
+    res.status(500).json({ error: message });
+  }
+});
+
+app.get('/api/sync/last', (_req, res) => {
+  const last = db.select()
+    .from(syncLogs)
+    .orderBy(desc(syncLogs.createdAt))
+    .limit(1)
+    .all();
+
+  res.json(last[0] ?? null);
 });
 
 // Serve static files in production
