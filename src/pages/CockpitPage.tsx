@@ -35,6 +35,13 @@ function goalIcon(goal: Goal): string {
   }
 }
 
+function greeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Goedemorgen.';
+  if (hour < 18) return 'Goedemiddag.';
+  return 'Goedenavond.';
+}
+
 export default function CockpitPage() {
   const [months, setMonths] = useState<string[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<string>('');
@@ -121,7 +128,7 @@ export default function CockpitPage() {
     <div className="p-4 sm:p-6 pt-6 sm:pt-8">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">Cockpit</h1>
+          <h1 className="text-lg font-semibold tracking-tight">{greeting()}</h1>
           {selectedMonth && (
             <p className="text-[13px] text-muted-foreground capitalize">{formatMonth(selectedMonth)}</p>
           )}
@@ -152,8 +159,11 @@ export default function CockpitPage() {
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
               {data.remaining < 0 ? 'Budget overschreden' : 'Nog te besteden'}
             </p>
-            <p className={`text-3xl font-bold tabular-nums ${data.remaining < 0 ? 'text-red-400' : ''}`}>
+            <p className={`text-3xl font-bold tabular-nums font-serif ${data.remaining < 0 ? 'text-red-400' : ''}`}>
               {data.remaining < 0 ? formatEuro(Math.abs(data.remaining)) : formatEuro(data.remaining)}
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              veilig te besteden deze maand
             </p>
             <div className="mt-3 h-2 rounded-full bg-muted overflow-hidden" data-testid="budget-progress">
               <div
@@ -174,19 +184,19 @@ export default function CockpitPage() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <p className="text-[13px] text-muted-foreground">Inkomen</p>
-              <p className="text-[13px] font-medium tabular-nums text-emerald-400">
+              <p className="text-[13px] font-medium tabular-nums font-serif text-emerald-400">
                 {formatEuro(data.income)}
               </p>
             </div>
             <div className="flex items-center justify-between">
               <p className="text-[13px] text-muted-foreground">Vaste lasten</p>
-              <p className="text-[13px] font-medium tabular-nums text-red-400">
+              <p className="text-[13px] font-medium tabular-nums font-serif text-red-400">
                 {formatEuro(data.fixedExpenses)}
               </p>
             </div>
             <div className="flex items-center justify-between">
               <p className="text-[13px] text-muted-foreground">Variabel</p>
-              <p className="text-[13px] font-medium tabular-nums text-red-400">
+              <p className="text-[13px] font-medium tabular-nums font-serif text-red-400">
                 {formatEuro(data.variableExpenses)}
               </p>
             </div>

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { MonthSelector } from '@/components/MonthSelector';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import { BarChart, Bar, XAxis, YAxis, Cell, LineChart, Line, Legend, CartesianGrid } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, Cell, LineChart, Line, Area, Legend } from 'recharts';
 import { formatEuro, formatEuroCompact, formatMonth, formatMonthShort } from '@/lib/format';
 
 interface CategoryBreakdown {
@@ -321,7 +321,6 @@ export default function DashboardPage() {
                         data={trendChartData}
                         margin={{ left: 10, right: 10, top: 10, bottom: 0 }}
                       >
-                        <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
                         <XAxis
                           dataKey="month"
                           tick={{ fontSize: 11, fill: 'oklch(0.60 0.01 260)' }}
@@ -357,7 +356,12 @@ export default function DashboardPage() {
                         data={trendChartData}
                         margin={{ left: 10, right: 10, top: 10, bottom: 0 }}
                       >
-                        <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
+                        <defs>
+                          <linearGradient id="nettoGradient" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#60a5fa" stopOpacity={0.3} />
+                            <stop offset="100%" stopColor="#60a5fa" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
                         <XAxis
                           dataKey="month"
                           tick={{ fontSize: 11, fill: 'oklch(0.60 0.01 260)' }}
@@ -376,6 +380,12 @@ export default function DashboardPage() {
                               formatter={(value) => formatEuro(Number(value) * 100)}
                             />
                           }
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="netto"
+                          fill="url(#nettoGradient)"
+                          stroke="none"
                         />
                         <Line
                           type="monotone"

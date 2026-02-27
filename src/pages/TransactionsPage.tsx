@@ -175,7 +175,7 @@ export default function TransactionsPage() {
             const dayTotal = group.transactions.reduce((sum, tx) => sum + tx.amountCents, 0);
             return (
               <div key={group.date}>
-                <div className="flex items-center justify-between py-2 px-1 mt-6 first:mt-0">
+                <div className="sticky top-12 z-10 bg-background flex items-center justify-between py-2 px-1 mt-6 first:mt-0">
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-semibold capitalize">{formatDayHeader(group.date)}</p>
                     <span className="text-[11px] text-muted-foreground">{group.transactions.length} transactie{group.transactions.length !== 1 ? 's' : ''}</span>
