@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import CockpitPage from '@/pages/CockpitPage';
@@ -14,15 +14,6 @@ const COCKPIT_FEB = {
   budget: 52600,
   remaining: 21600,
   uncategorizedCount: 3,
-};
-
-const COCKPIT_JAN = {
-  income: 390000,
-  fixedExpenses: -340000,
-  variableExpenses: -25000,
-  budget: 50000,
-  remaining: 25000,
-  uncategorizedCount: 0,
 };
 
 const GOALS = [
@@ -118,10 +109,6 @@ function mockFetch(overrides?: {
       return Promise.resolve({ ok: true, json: async () => months });
     }
     if (url.includes('/api/cockpit')) {
-      // Return different data based on month param
-      if (url.includes('month=2026-01')) {
-        return Promise.resolve({ ok: true, json: async () => COCKPIT_JAN });
-      }
       return Promise.resolve({ ok: true, json: async () => cockpit });
     }
     if (url.includes('/api/categories')) {
@@ -129,9 +116,6 @@ function mockFetch(overrides?: {
     }
     if (url.includes('/api/goals')) {
       return Promise.resolve({ ok: true, json: async () => goals });
-    }
-    if (url.includes('/api/imports')) {
-      return Promise.resolve({ ok: true, json: async () => [] });
     }
     return Promise.resolve({ ok: false, json: async () => ({ error: 'unknown' }) });
   });
@@ -186,64 +170,17 @@ describe('CockpitPage', () => {
     });
   });
 
-  describe('month selector', () => {
-    it('renders the month selector with formatted month names', async () => {
+  describe('always shows latest month', () => {
+    it('auto-selects the latest month without a selector UI', async () => {
       renderCockpitPage();
       await waitFor(() => {
         expect(screen.getByText(/nog te besteden/i)).toBeInTheDocument();
       });
 
-      const select = screen.getByRole('combobox');
-      expect(select).toBeInTheDocument();
-      // The formatted month appears in both the subtitle and option
-      expect((select as HTMLSelectElement).value).toBe('2026-02');
-    });
-
-    it('navigates to previous month when left arrow is clicked', async () => {
-      const fetchMock = mockFetch();
-      vi.stubGlobal('fetch', fetchMock);
-      renderCockpitPage();
-
-      await waitFor(() => {
-        expect(screen.getByText(/nog te besteden/i)).toBeInTheDocument();
-      });
-
-      // Click the left arrow (previous month)
-      const buttons = screen.getAllByRole('button');
-      const leftArrow = buttons.find(b => b.textContent === '\u2190');
-      expect(leftArrow).toBeDefined();
-      fireEvent.click(leftArrow!);
-
-      await waitFor(() => {
-        // Should now show januari 2026
-        const select = screen.getByRole('combobox') as HTMLSelectElement;
-        expect(select.value).toBe('2026-01');
-      });
-    });
-
-    it('disables left arrow on oldest month', async () => {
-      vi.stubGlobal('fetch', mockFetch({ months: ['2026-02'] }));
-      renderCockpitPage();
-
-      await waitFor(() => {
-        expect(screen.getByText(/nog te besteden/i)).toBeInTheDocument();
-      });
-
-      const buttons = screen.getAllByRole('button');
-      const leftArrow = buttons.find(b => b.textContent === '\u2190');
-      expect(leftArrow).toBeDisabled();
-    });
-
-    it('disables right arrow on newest month', async () => {
-      renderCockpitPage();
-
-      await waitFor(() => {
-        expect(screen.getByText(/nog te besteden/i)).toBeInTheDocument();
-      });
-
-      const buttons = screen.getAllByRole('button');
-      const rightArrow = buttons.find(b => b.textContent === '\u2192');
-      expect(rightArrow).toBeDisabled();
+      // MonthSelector UI is removed — cockpit always shows months[0]
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+      // The formatted month subtitle should still appear
+      expect(screen.getByText(/februari 2026/i)).toBeInTheDocument();
     });
   });
 
@@ -271,11 +208,17 @@ describe('CockpitPage', () => {
       });
     });
 
-    it('renders a progress bar', async () => {
+    it('renders a progress bar with today marker', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(new Date(2026, 1, 14, 14, 0));
       renderCockpitPage();
       await waitFor(() => {
         expect(screen.getByTestId('budget-progress')).toBeInTheDocument();
+        const marker = screen.getByTestId('today-marker');
+        // Feb 14 of 28 days = 50%
+        expect(marker.style.left).toBe('50%');
       });
+      vi.useRealTimers();
     });
 
     it('progress bar shows spent percentage (not remaining)', async () => {
@@ -291,37 +234,49 @@ describe('CockpitPage', () => {
       });
     });
 
-    it('progress bar is green when > 20% remaining', async () => {
+    it('progress bar is green when spending is on pace', async () => {
+      // Feb 20 of 28 days → paceRatio = 0.714
+      // variableExpenses = -31000, budget = 52600 → spentRatio = 0.589 ≤ 0.714 → green
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(new Date(2026, 1, 20, 14, 0));
       renderCockpitPage();
       await waitFor(() => {
         const bar = screen.getByTestId('budget-progress-fill');
-        // remaining/budget = 21600/52600 = ~41% > 20% → green
         expect(bar.style.backgroundColor).toBe('rgb(52, 211, 153)'); // #34d399
       });
+      vi.useRealTimers();
     });
 
-    it('progress bar is yellow when 5-20% remaining', async () => {
+    it('progress bar is yellow when slightly ahead of pace', async () => {
+      // Feb 20 of 28 days → paceRatio = 0.714, 1.2x = 0.857
+      // variableExpenses = -40000, budget = 52600 → spentRatio = 0.760 → yellow
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(new Date(2026, 1, 20, 14, 0));
       vi.stubGlobal('fetch', mockFetch({
-        cockpit: { ...COCKPIT_FEB, remaining: 7890, budget: 52600 },
+        cockpit: { ...COCKPIT_FEB, variableExpenses: -40000, remaining: 12600, budget: 52600 },
       }));
       renderCockpitPage();
       await waitFor(() => {
         const bar = screen.getByTestId('budget-progress-fill');
-        // remaining/budget = 7890/52600 = ~15% → yellow
         expect(bar.style.backgroundColor).toBe('rgb(250, 204, 21)'); // #facc15
       });
+      vi.useRealTimers();
     });
 
-    it('progress bar is red when < 5% remaining', async () => {
+    it('progress bar is red when over pace', async () => {
+      // Feb 20 of 28 days → paceRatio = 0.714, 1.2x = 0.857
+      // variableExpenses = -48000, budget = 52600 → spentRatio = 0.912 → red
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(new Date(2026, 1, 20, 14, 0));
       vi.stubGlobal('fetch', mockFetch({
-        cockpit: { ...COCKPIT_FEB, remaining: 1000, budget: 52600 },
+        cockpit: { ...COCKPIT_FEB, variableExpenses: -48000, remaining: 4600, budget: 52600 },
       }));
       renderCockpitPage();
       await waitFor(() => {
         const bar = screen.getByTestId('budget-progress-fill');
-        // remaining/budget = 1000/52600 = ~1.9% → red
-        expect(bar.style.backgroundColor).toBe('rgb(248, 113, 113)'); // #f87171
+        expect(bar.style.backgroundColor).toBe('rgb(244, 63, 94)'); // #f43f5e
       });
+      vi.useRealTimers();
     });
 
     it('shows "Budget overschreden" with red amount when remaining is negative', async () => {
@@ -349,20 +304,20 @@ describe('CockpitPage', () => {
       });
     });
 
-    it('displays fixed expenses', async () => {
+    it('displays fixed expenses as positive amount', async () => {
       renderCockpitPage();
       await waitFor(() => {
         expect(screen.getByText('Vaste lasten')).toBeInTheDocument();
-        // -350800 cents = -3.508,00
+        // Math.abs(-350800) = 350800 cents = € 3.508,00 (no minus sign)
         expect(screen.getByText(/3\.508,00/)).toBeInTheDocument();
       });
     });
 
-    it('displays variable expenses', async () => {
+    it('displays variable expenses as positive amount', async () => {
       renderCockpitPage();
       await waitFor(() => {
         expect(screen.getByText('Variabel')).toBeInTheDocument();
-        // -31000 cents = -310,00
+        // Math.abs(-31000) = 31000 cents = € 310,00 (no minus sign)
         expect(screen.getByText(/310,00/)).toBeInTheDocument();
       });
     });
@@ -420,21 +375,44 @@ describe('CockpitPage', () => {
     });
   });
 
-  describe('CTA buttons', () => {
-    it('renders "Maandafsluiting" link to /close', async () => {
-      renderCockpitPage();
-      await waitFor(() => {
-        const link = screen.getByRole('link', { name: /maandafsluiting/i });
-        expect(link).toBeInTheDocument();
-        expect(link).toHaveAttribute('href', '/close');
-      });
-    });
-
-    it('renders "Klaar met deze maand?" prompt', async () => {
+  describe('month wrap-up card', () => {
+    it('shows minimal CTA outside last 3 days of month', async () => {
+      // Feb 10 → not last 3 days → shows minimal "Klaar met deze maand?"
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(new Date(2026, 1, 10, 14, 0));
       renderCockpitPage();
       await waitFor(() => {
         expect(screen.getByText(/klaar met deze maand/i)).toBeInTheDocument();
+        const link = screen.getByRole('link', { name: /maandafsluiting/i });
+        expect(link).toHaveAttribute('href', '/close');
       });
+      vi.useRealTimers();
+    });
+
+    it('shows gradient CTA in last 3 days when all categorized', async () => {
+      // Feb 27 of 28 → last 3 days, uncategorizedCount = 0
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(new Date(2026, 1, 27, 14, 0));
+      vi.stubGlobal('fetch', mockFetch({
+        cockpit: { ...COCKPIT_FEB, uncategorizedCount: 0 },
+      }));
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText(/alles is gecategoriseerd/i)).toBeInTheDocument();
+        expect(screen.getByText(/maand afsluiten/i)).toBeInTheDocument();
+      });
+      vi.useRealTimers();
+    });
+
+    it('shows softer prompt in last 3 days when uncategorized remain', async () => {
+      // Feb 27 of 28 → last 3 days, uncategorizedCount = 3
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(new Date(2026, 1, 27, 14, 0));
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText(/nog 3 transacties categoriseren/i)).toBeInTheDocument();
+      });
+      vi.useRealTimers();
     });
   });
 

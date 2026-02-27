@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { MonthSelector } from '@/components/MonthSelector';
+import { MonthWrapUpCard } from '@/components/MonthWrapUpCard';
 import { toast } from 'sonner';
 import { formatEuro, formatEuroCompact, formatMonth } from '@/lib/format';
 import type { Goal, CockpitData, Category } from '@/lib/types';
@@ -15,12 +15,13 @@ function debtPayoffDate(currentCents: number, monthlyPaymentCents: number): stri
   return target.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
 }
 
-function progressBarColor(remaining: number, budget: number): string {
-  if (budget <= 0) return '#f87171';
-  const pct = remaining / budget;
-  if (pct > 0.20) return '#34d399';
-  if (pct >= 0.05) return '#facc15';
-  return '#f87171';
+function progressBarColor(spent: number, budget: number, dayOfMonth: number, daysInMonth: number): string {
+  if (budget <= 0) return '#f43f5e';
+  const spentRatio = Math.abs(spent) / budget;
+  const paceRatio = dayOfMonth / daysInMonth;
+  if (spentRatio <= paceRatio) return '#34d399';
+  if (spentRatio <= paceRatio * 1.2) return '#facc15';
+  return '#f43f5e';
 }
 
 function goalIcon(goal: Goal): string {
@@ -43,6 +44,7 @@ function greeting(): string {
 }
 
 export default function CockpitPage() {
+  const navigate = useNavigate();
   const [months, setMonths] = useState<string[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [data, setData] = useState<CockpitData | null>(null);
@@ -51,22 +53,13 @@ export default function CockpitPage() {
   const [showCategories, setShowCategories] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [monthsLoaded, setMonthsLoaded] = useState(false);
-  const [lastImport, setLastImport] = useState<string | null>(null);
-  const [lastSync, setLastSync] = useState<string | null>(null);
+
+  const now = new Date();
+  const dayOfMonth = now.getDate();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const todayPct = (dayOfMonth / daysInMonth) * 100;
 
   useEffect(() => {
-    fetch('/api/imports')
-      .then(r => r.json())
-      .then((rows: { importedAt: string }[]) => {
-        if (rows.length > 0) setLastImport(rows[0].importedAt);
-      })
-      .catch(() => {});
-    fetch('/api/sync/last')
-      .then(r => r.json())
-      .then((log: { status: string; createdAt: string } | null) => {
-        if (log && log.status === 'success') setLastSync(log.createdAt);
-      })
-      .catch(() => {});
     fetch('/api/dashboard/months')
       .then(r => {
         if (!r.ok) throw new Error(`${r.status}`);
@@ -133,14 +126,11 @@ export default function CockpitPage() {
 
   return (
     <div className="p-4 sm:p-6 pt-6 sm:pt-8">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight">{greeting()}</h1>
-          {selectedMonth && (
-            <p className="text-[13px] text-muted-foreground capitalize">{formatMonth(selectedMonth)}</p>
-          )}
-        </div>
-        <MonthSelector months={months} selectedMonth={selectedMonth} onSelect={setSelectedMonth} />
+      <div className="mb-6">
+        <h1 className="text-lg font-semibold tracking-tight">{greeting()}</h1>
+        {selectedMonth && (
+          <p className="text-[13px] text-muted-foreground capitalize">{formatMonth(selectedMonth)}</p>
+        )}
       </div>
 
       {error ? (
@@ -148,7 +138,7 @@ export default function CockpitPage() {
       ) : !data ? (
         monthsLoaded && months.length === 0 ? (
           <Card className="p-6 border-dashed border-border/50">
-            <p className="text-[13px] font-medium mb-1">Welkom bij Finance</p>
+            <p className="text-[13px] font-medium mb-1">Welkom bij Lumina</p>
             <p className="text-[13px] text-muted-foreground mb-4">
               Importeer je eerste banktransacties om je cockpit te vullen.
             </p>
@@ -160,141 +150,141 @@ export default function CockpitPage() {
           <p className="text-[13px] text-muted-foreground">Laden...</p>
         )
       ) : (
-        <div className="space-y-6">
-          {/* Hero: Nog te besteden / Budget overschreden */}
-          <Card className="p-6 border-border/50">
-            <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
-              {data.remaining < 0 ? 'Budget overschreden' : 'Nog te besteden'}
-            </p>
-            <p className={`text-3xl font-bold tabular-nums font-serif ${data.remaining < 0 ? 'text-red-400' : ''}`}>
-              {data.remaining < 0 ? formatEuro(Math.abs(data.remaining)) : formatEuro(data.remaining)}
-            </p>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              veilig te besteden deze maand
-            </p>
-            <div className="mt-3 h-2 rounded-full bg-muted overflow-hidden" data-testid="budget-progress">
-              <div
-                data-testid="budget-progress-fill"
-                className="h-full rounded-full transition-all"
-                style={{
-                  width: `${Math.max(0, Math.min(100, ((data.budget - data.remaining) / data.budget) * 100))}%`,
-                  backgroundColor: progressBarColor(data.remaining, data.budget),
-                }}
-              />
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-1.5">
-              van {formatEuro(data.budget)} variabel budget
-            </p>
-          </Card>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left column */}
+          <div className="lg:col-span-8 space-y-6">
+            {/* Hero: Nog te besteden / Budget overschreden */}
+            <Card className="p-6 border-border/50">
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
+                {data.remaining < 0 ? 'Budget overschreden' : 'Nog te besteden'}
+              </p>
+              <p className={`text-3xl font-bold tabular-nums font-serif ${data.remaining < 0 ? 'text-red-400' : ''}`}>
+                {data.remaining < 0 ? formatEuro(Math.abs(data.remaining)) : formatEuro(data.remaining)}
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                veilig te besteden deze maand
+              </p>
+              <div className="mt-3 h-2 rounded-full bg-muted overflow-hidden relative" data-testid="budget-progress">
+                <div
+                  data-testid="budget-progress-fill"
+                  className="h-full rounded-full transition-all"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, ((data.budget - data.remaining) / data.budget) * 100))}%`,
+                    backgroundColor: progressBarColor(data.variableExpenses, data.budget, dayOfMonth, daysInMonth),
+                  }}
+                />
+                <div
+                  data-testid="today-marker"
+                  className="absolute top-0 bottom-0 w-0.5 bg-foreground/40"
+                  style={{ left: `${todayPct}%` }}
+                />
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1.5">
+                van {formatEuro(data.budget)} variabel budget
+              </p>
+            </Card>
 
-          {/* Breakdown */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-[13px] text-muted-foreground">Inkomen</p>
-              <p className="text-[13px] font-medium tabular-nums font-serif text-emerald-400">
-                {formatEuro(data.income)}
-              </p>
-            </div>
-            <div className="flex items-center justify-between">
-              <p className="text-[13px] text-muted-foreground">Vaste lasten</p>
-              <p className="text-[13px] font-medium tabular-nums font-serif text-red-400">
-                {formatEuro(data.fixedExpenses)}
-              </p>
-            </div>
-            <div className="flex items-center justify-between">
-              <p className="text-[13px] text-muted-foreground">Variabel</p>
-              <p className="text-[13px] font-medium tabular-nums font-serif text-red-400">
-                {formatEuro(data.variableExpenses)}
-              </p>
-            </div>
-          </div>
-
-          {/* Category toggle */}
-          <div>
-            <button
-              onClick={() => setShowCategories(!showCategories)}
-              className="text-[11px] text-muted-foreground hover:text-foreground transition-colors"
-            >
-              {showCategories ? 'Verberg' : 'Categorieën instellen'} {showCategories ? '▲' : '▼'}
-            </button>
-            {showCategories && (
-              <Card className="mt-2 p-4 border-border/50">
-                <p className="text-[11px] text-muted-foreground mb-3">
-                  Markeer categorieën als vast of variabel. Vaste lasten worden apart berekend.
+            {/* Breakdown */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-[13px] text-muted-foreground">Inkomen</p>
+                <p className="text-[13px] font-medium tabular-nums font-serif text-emerald-400">
+                  {formatEuro(data.income)}
                 </p>
-                <div className="space-y-1.5">
-                  {toggleableCategories.map(cat => (
-                    <div key={cat.id} className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color || '#9ca3af' }} />
-                        <p className="text-[13px]">{cat.name}</p>
+              </div>
+              <div className="flex items-center justify-between">
+                <p className="text-[13px] text-muted-foreground">Vaste lasten</p>
+                <p className="text-[13px] font-medium tabular-nums font-serif text-red-400">
+                  {formatEuro(Math.abs(data.fixedExpenses))}
+                </p>
+              </div>
+              <div className="flex items-center justify-between">
+                <p className="text-[13px] text-muted-foreground">Variabel</p>
+                <p className="text-[13px] font-medium tabular-nums font-serif text-red-400">
+                  {formatEuro(Math.abs(data.variableExpenses))}
+                </p>
+              </div>
+            </div>
+
+            {/* Category toggle */}
+            <div>
+              <button
+                onClick={() => setShowCategories(!showCategories)}
+                className="text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+              >
+                {showCategories ? 'Verberg' : 'Categorieën instellen'} {showCategories ? '▲' : '▼'}
+              </button>
+              {showCategories && (
+                <Card className="mt-2 p-4 border-border/50">
+                  <p className="text-[11px] text-muted-foreground mb-3">
+                    Markeer categorieën als vast of variabel. Vaste lasten worden apart berekend.
+                  </p>
+                  <div className="space-y-1.5">
+                    {toggleableCategories.map(cat => (
+                      <div key={cat.id} className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color || '#9ca3af' }} />
+                          <p className="text-[13px]">{cat.name}</p>
+                        </div>
+                        <button
+                          onClick={() => toggleFixed(cat)}
+                          className={`text-[11px] px-2 py-0.5 rounded-full transition-colors ${
+                            cat.isFixed === 1
+                              ? 'bg-blue-400/20 text-blue-400'
+                              : 'bg-muted text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          {cat.isFixed === 1 ? 'Vast' : 'Variabel'}
+                        </button>
                       </div>
-                      <button
-                        onClick={() => toggleFixed(cat)}
-                        className={`text-[11px] px-2 py-0.5 rounded-full transition-colors ${
-                          cat.isFixed === 1
-                            ? 'bg-blue-400/20 text-blue-400'
-                            : 'bg-muted text-muted-foreground hover:text-foreground'
-                        }`}
-                      >
-                        {cat.isFixed === 1 ? 'Vast' : 'Variabel'}
-                      </button>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                </Card>
+              )}
+            </div>
+
+            {/* Uncategorized warning */}
+            {data.uncategorizedCount > 0 && (
+              <Card className="p-4 border-border/50 border-amber-400/30">
+                <div className="flex items-center justify-between">
+                  <p className="text-[13px] text-amber-400">
+                    {data.uncategorizedCount} ongecategoriseerde transactie{data.uncategorizedCount !== 1 ? 's' : ''}
+                  </p>
+                  <Link
+                    to="/review"
+                    className="text-[13px] text-amber-400 hover:text-amber-300 font-medium"
+                  >
+                    Categoriseer
+                  </Link>
                 </div>
               </Card>
             )}
           </div>
 
-          {/* Uncategorized warning */}
-          {data.uncategorizedCount > 0 && (
-            <Card className="p-4 border-border/50 border-amber-400/30">
-              <div className="flex items-center justify-between">
-                <p className="text-[13px] text-amber-400">
-                  {data.uncategorizedCount} ongecategoriseerde transactie{data.uncategorizedCount !== 1 ? 's' : ''}
-                </p>
-                <Link
-                  to="/review"
-                  className="text-[13px] text-amber-400 hover:text-amber-300 font-medium"
-                >
-                  Categoriseer
-                </Link>
+          {/* Right column (sidebar) */}
+          <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto">
+            {/* Goals */}
+            {goals.length > 0 && (
+              <div>
+                <div className="flex items-center gap-3 mb-4">
+                  <p className="text-[13px] font-medium text-muted-foreground">Doelen</p>
+                  <div className="flex-1 h-px bg-border/50" />
+                </div>
+                <div className="space-y-4">
+                  {goals.map(goal => (
+                    <GoalCard key={goal.id} goal={goal} />
+                  ))}
+                </div>
               </div>
-            </Card>
-          )}
+            )}
 
-          {/* Goals */}
-          {goals.length > 0 && (
-            <div>
-              <div className="flex items-center gap-3 mb-4">
-                <p className="text-[13px] font-medium text-muted-foreground">Doelen</p>
-                <div className="flex-1 h-px bg-border/50" />
-              </div>
-              <div className="space-y-4">
-                {goals.map(goal => (
-                  <GoalCard key={goal.id} goal={goal} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Month close CTA */}
-          <Card className="p-4 border-border/50 flex items-center justify-between">
-            <div>
-              <p className="text-[13px] font-medium">Klaar met deze maand?</p>
-              {(lastSync || lastImport) && (
-                <p className="text-[11px] text-muted-foreground">
-                  {lastSync
-                    ? `Laatste sync: ${new Date(lastSync).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`
-                    : `Laatste import: ${new Date(lastImport!).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })}`
-                  }
-                </p>
-              )}
-            </div>
-            <Button asChild size="sm" className="rounded-lg text-[13px] h-7">
-              <Link to="/close">Maandafsluiting</Link>
-            </Button>
-          </Card>
+            {/* Month close CTA */}
+            <MonthWrapUpCard
+              month={selectedMonth}
+              uncategorizedCount={data.uncategorizedCount}
+              onClose={() => navigate('/close')}
+            />
+          </div>
         </div>
       )}
     </div>

@@ -1,5 +1,6 @@
-import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, NavLink, Link } from 'react-router-dom';
 import { Toaster } from '@/components/ui/sonner';
+import { Button } from '@/components/ui/button';
 import ImportPage from './pages/ImportPage';
 import TransactionsPage from './pages/TransactionsPage';
 import DashboardPage from './pages/DashboardPage';
@@ -19,12 +20,14 @@ function NavBar() {
   return (
     <nav className="border-b border-border/50 bg-background/80 backdrop-blur-sm sticky top-0 z-50">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 flex items-center h-12 gap-0.5 overflow-x-auto">
-        <span className="text-sm font-semibold tracking-tight mr-6 text-foreground/90">Finance</span>
+        <span className="text-lg font-black tracking-tighter mr-6 text-foreground/90">Lumina.</span>
         <NavLink to="/" end className={linkClass}>Cockpit</NavLink>
         <NavLink to="/analyse" className={linkClass}>Analyse</NavLink>
         <NavLink to="/transactions" className={linkClass}>Transacties</NavLink>
         <NavLink to="/goals" className={linkClass}>Doelen</NavLink>
-        <NavLink to="/import" className={linkClass}>Import</NavLink>
+        <Button asChild variant="secondary" size="sm" className="ml-auto">
+          <Link to="/import">Data updaten</Link>
+        </Button>
       </div>
     </nav>
   );
