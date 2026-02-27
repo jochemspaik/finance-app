@@ -5,12 +5,12 @@ import { seedCategories, seedGoals, backfillFixedCategories } from './db/seed.ts
 import { eq, desc, sql } from 'drizzle-orm';
 import { categories, transactions, imports } from './db/schema.ts';
 import { importTransactions } from './import.ts';
-import { createRuleFromCorrection, applyCategorizationRules } from './categorize.ts';
+import { createRuleFromCorrection } from './categorize.ts';
 import { getDashboardData, getAvailableMonths, getAvailableAccounts, getTrendData, getCockpitData } from './dashboard.ts';
 import { aiCategorizeUncategorized, applyAiDecisions, validateDecisions, aiAvailable } from './ai-categorize.ts';
 import { getAllGoals, createGoal, updateGoal, deleteGoal } from './goals.ts';
 import { getMonthlyPlan, closeMonth } from './monthly-close.ts';
-import { fetchRecentBunqTransactions, bunqConfigured } from './bunq-client.ts';
+import { fetchRecentBunqTransactions, bunqConfigured, BunqApiError } from './bunq-client.ts';
 import { syncLogs } from './db/schema.ts';
 
 
@@ -417,18 +417,26 @@ app.post('/api/monthly-close', (req, res) => {
 
 // --- Bunq Sync ---
 
+let lastSyncTime = 0;
+const SYNC_COOLDOWN_MS = 60_000;
+
 app.post('/api/sync/bunq', async (_req, res) => {
   if (!bunqConfigured()) {
     res.status(503).json({ error: 'BUNQ_API_KEY niet geconfigureerd' });
     return;
   }
 
+  const now = Date.now();
+  if (now - lastSyncTime < SYNC_COOLDOWN_MS) {
+    res.status(429).json({ error: 'Even geduld — probeer het over een minuutje opnieuw' });
+    return;
+  }
+  lastSyncTime = now;
+
   try {
     const transactions = await fetchRecentBunqTransactions(14);
 
-    const result = importTransactions(db, transactions, 'bunq-api-sync', 'bunq', 'bunq-prive');
-
-    applyCategorizationRules(db);
+    const result = importTransactions(db, transactions, 'bunq-api-sync', 'bunq', 'bunq-api');
 
     db.insert(syncLogs).values({
       source: 'bunq',
@@ -445,13 +453,20 @@ app.post('/api/sync/bunq', async (_req, res) => {
     const message = err instanceof Error ? err.message : String(err);
     console.error('Bunq sync failed:', message);
 
-    db.insert(syncLogs).values({
-      source: 'bunq',
-      status: 'error',
-      errorMessage: message,
-    }).run();
+    try {
+      db.insert(syncLogs).values({
+        source: 'bunq',
+        status: 'error',
+        errorMessage: message,
+      }).run();
+    } catch (logErr) {
+      console.error('Failed to write sync log:', logErr);
+    }
 
-    res.status(500).json({ error: message });
+    const clientMessage = err instanceof BunqApiError && err.statusCode === 401
+      ? 'Bunq sessie verlopen — probeer opnieuw'
+      : 'Synchronisatie met Bunq mislukt';
+    res.status(500).json({ error: clientMessage });
   }
 });
 

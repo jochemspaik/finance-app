@@ -3,7 +3,7 @@ export interface NormalizedTransaction {
   description: string;
   amountCents: number;        // negative = expense
   currency: string;           // 'EUR'
-  sourceAccount: 'bunq-prive';
+  sourceAccount: string;
   dedupInput: string;         // string that gets hashed for dedup
   rawData: string;            // JSON of original row
 }

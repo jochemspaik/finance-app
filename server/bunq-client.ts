@@ -7,9 +7,7 @@ import type { NormalizedTransaction } from '../src/lib/parsers/types.ts';
 
 interface BunqContext {
   privateKeyPem: string;
-  publicKeyPem: string;
   installationToken: string;
-  serverPublicKeyPem: string;
   sessionToken: string;
   userId: number;
 }
@@ -24,9 +22,22 @@ export interface BunqPayment {
   sub_type: string;
 }
 
+export class BunqApiError extends Error {
+  constructor(public statusCode: number, message: string) {
+    super(message);
+    this.name = 'BunqApiError';
+  }
+}
+
+interface BunqAccount {
+  id: number;
+  sourceAccount: string;
+}
+
 // --- Config ---
 
-const CONTEXT_PATH = join(process.cwd(), '.bunq-context.json');
+const CONTEXT_PATH = join(import.meta.dirname, '..', '.bunq-context.json');
+const REQUEST_TIMEOUT_MS = 15_000;
 
 function getBaseUrl(): string {
   const env = process.env.BUNQ_ENVIRONMENT ?? 'PRODUCTION';
@@ -70,7 +81,31 @@ function loadContext(): BunqContext | null {
 }
 
 function saveContext(ctx: BunqContext): void {
-  writeFileSync(CONTEXT_PATH, JSON.stringify(ctx, null, 2));
+  writeFileSync(CONTEXT_PATH, JSON.stringify(ctx, null, 2), { mode: 0o600 });
+}
+
+// --- Helpers ---
+
+/** Slugify a Bunq account description: "Privé" → "bunq-prive" */
+function slugifyAccount(description: string): string {
+  return 'bunq-' + description
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+/** Validate that a raw API object has the expected BunqPayment shape */
+function isValidPayment(raw: unknown): raw is BunqPayment {
+  if (!raw || typeof raw !== 'object') return false;
+  const p = raw as Record<string, unknown>;
+  return (
+    typeof p.id === 'number' &&
+    typeof p.created === 'string' && p.created.includes(' ') &&
+    typeof p.amount === 'object' && p.amount !== null &&
+    typeof (p.amount as Record<string, unknown>).value === 'string' &&
+    !isNaN(parseFloat((p.amount as Record<string, unknown>).value as string))
+  );
 }
 
 // --- API helpers ---
@@ -104,7 +139,7 @@ function findInResponse<T>(items: Record<string, unknown>[], typeName: string): 
 }
 
 async function bunqFetch(
-  method: string,
+  method: 'GET' | 'POST',
   path: string,
   body: string | null,
   authToken: string | null,
@@ -120,38 +155,44 @@ async function bunqFetch(
     headers['X-Bunq-Client-Signature'] = signBody(body, privateKeyPem);
   }
 
-  const res = await fetch(url, {
-    method,
-    headers,
-    body: body ?? undefined,
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-  if (!res.ok) {
-    const text = await res.text();
-    let detail = text;
-    try {
-      const json = JSON.parse(text);
-      if (json.Error) {
-        detail = json.Error.map((e: { error_description: string }) => e.error_description).join(', ');
-      }
-    } catch { /* use raw text */ }
-    throw new Error(`Bunq API ${res.status}: ${detail}`);
+  try {
+    const res = await fetch(url, {
+      method,
+      headers,
+      body: body ?? undefined,
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      let detail = text;
+      try {
+        const json = JSON.parse(text);
+        if (json.Error) {
+          detail = json.Error.map((e: { error_description: string }) => e.error_description).join(', ');
+        }
+      } catch { /* use raw text */ }
+      throw new BunqApiError(res.status, detail);
+    }
+
+    return res.json() as Promise<Record<string, unknown>>;
+  } finally {
+    clearTimeout(timeout);
   }
-
-  return res.json() as Promise<Record<string, unknown>>;
 }
 
 // --- Auth flow ---
 
-async function createInstallation(publicKeyPem: string): Promise<{ token: string; serverPublicKey: string }> {
+async function createInstallation(publicKeyPem: string): Promise<{ token: string }> {
   const body = JSON.stringify({ client_public_key: publicKeyPem });
   const data = await bunqFetch('POST', '/installation', body, null, null);
   const items = unwrapResponse(data);
 
   const token = findInResponse<{ token: string }>(items, 'Token').token;
-  const serverPublicKey = findInResponse<{ server_public_key: string }>(items, 'ServerPublicKey').server_public_key;
-
-  return { token, serverPublicKey };
+  return { token };
 }
 
 async function createDeviceServer(installationToken: string, privateKeyPem: string): Promise<void> {
@@ -197,17 +238,14 @@ async function ensureSession(): Promise<BunqContext> {
   }
 
   if (!ctx) {
-    // Fresh start: generate keypair + full auth flow
     const { privateKeyPem, publicKeyPem } = generateKeyPair();
-    const { token: installationToken, serverPublicKey } = await createInstallation(publicKeyPem);
+    const { token: installationToken } = await createInstallation(publicKeyPem);
     await createDeviceServer(installationToken, privateKeyPem);
     const { sessionToken, userId } = await createSession(installationToken, privateKeyPem);
 
     const newCtx: BunqContext = {
       privateKeyPem,
-      publicKeyPem,
       installationToken,
-      serverPublicKeyPem: serverPublicKey,
       sessionToken,
       userId,
     };
@@ -223,14 +261,13 @@ async function ensureSession(): Promise<BunqContext> {
 }
 
 /** Makes an authenticated request, retrying once on 401 (expired session) */
-async function authenticatedRequest(method: string, path: string, body: string | null = null): Promise<Record<string, unknown>> {
+async function authenticatedRequest(method: 'GET' | 'POST', path: string, body: string | null = null): Promise<Record<string, unknown>> {
   let ctx = await ensureSession();
 
   try {
     return await bunqFetch(method, path, body, ctx.sessionToken, ctx.privateKeyPem);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes('401') || msg.includes('nauthorised')) {
+    if (err instanceof BunqApiError && err.statusCode === 401) {
       // Session expired — re-create and retry
       const { sessionToken, userId } = await createSession(ctx.installationToken, ctx.privateKeyPem);
       ctx = { ...ctx, sessionToken, userId };
@@ -243,25 +280,35 @@ async function authenticatedRequest(method: string, path: string, body: string |
 
 // --- Payment fetching ---
 
-async function getMonetaryAccountId(): Promise<{ ctx: BunqContext; accountId: number }> {
+/** Find all active accounts (bank + savings, skip external/light/cancelled) */
+async function getActiveAccounts(): Promise<BunqAccount[]> {
   const ctx = await ensureSession();
-  const data = await authenticatedRequest('GET', `/user/${ctx.userId}/monetary-account`);
+  const data = await authenticatedRequest('GET', `/user/${ctx.userId}/monetary-account?count=200`);
   const items = unwrapResponse(data);
 
+  const accounts: BunqAccount[] = [];
   for (const item of items) {
-    const account = (item.MonetaryAccountBank ?? item.MonetaryAccountJoint ?? item.MonetaryAccountSavings) as { id: number; status: string } | undefined;
+    const account = (item.MonetaryAccountBank ?? item.MonetaryAccountJoint ?? item.MonetaryAccountSavings) as
+      { id: number; status: string; description: string } | undefined;
     if (account && account.status === 'ACTIVE') {
-      return { ctx, accountId: account.id };
+      accounts.push({
+        id: account.id,
+        sourceAccount: slugifyAccount(account.description),
+      });
     }
   }
 
-  throw new Error('No active monetary account found');
+  if (accounts.length === 0) {
+    throw new Error('No active accounts found');
+  }
+
+  return accounts;
 }
 
 // --- Public API ---
 
 /** Convert a Bunq Payment object to our NormalizedTransaction format */
-export function mapBunqPayment(payment: BunqPayment): NormalizedTransaction {
+export function mapBunqPayment(payment: BunqPayment, accountId: number, sourceAccount: string): NormalizedTransaction {
   // Date: "2024-01-15 14:30:00.000000" → "2024-01-15"
   const date = payment.created.split(' ')[0];
 
@@ -280,36 +327,48 @@ export function mapBunqPayment(payment: BunqPayment): NormalizedTransaction {
     description,
     amountCents,
     currency: payment.amount.currency ?? 'EUR',
-    sourceAccount: 'bunq-prive',
-    dedupInput: `bunq:payment:${payment.id}`,
+    sourceAccount,
+    dedupInput: `bunq:${accountId}:payment:${payment.id}`,
     rawData: JSON.stringify(payment),
   };
 }
 
-/** Fetch recent transactions from Bunq API and map to NormalizedTransaction[] */
+/** Fetch recent transactions from all active Bunq accounts */
 export async function fetchRecentBunqTransactions(daysBack: number = 14): Promise<NormalizedTransaction[]> {
-  const { ctx, accountId } = await getMonetaryAccountId();
+  const ctx = await ensureSession();
+  const accounts = await getActiveAccounts();
 
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() - daysBack);
   const cutoffStr = cutoffDate.toISOString().split('T')[0];
 
-  const data = await authenticatedRequest(
-    'GET',
-    `/user/${ctx.userId}/monetary-account/${accountId}/payment?count=200`,
-  );
-  const items = unwrapResponse(data);
-
   const transactions: NormalizedTransaction[] = [];
 
-  for (const item of items) {
-    const payment = item.Payment as BunqPayment | undefined;
-    if (!payment) continue;
+  for (const { id: accountId, sourceAccount } of accounts) {
+    const data = await authenticatedRequest(
+      'GET',
+      `/user/${ctx.userId}/monetary-account/${accountId}/payment?count=200`,
+    );
+    const items = unwrapResponse(data);
 
-    const paymentDate = payment.created.split(' ')[0];
-    if (paymentDate < cutoffStr) continue;
+    if (items.length >= 200) {
+      console.warn(`Account ${accountId}: returned 200 payments — older transactions may be missing`);
+    }
 
-    transactions.push(mapBunqPayment(payment));
+    for (const item of items) {
+      const raw = item.Payment;
+      if (!raw) continue;
+
+      if (!isValidPayment(raw)) {
+        console.warn(`Account ${accountId}: skipping invalid payment object`);
+        continue;
+      }
+
+      const paymentDate = raw.created.split(' ')[0];
+      if (paymentDate < cutoffStr) continue;
+
+      transactions.push(mapBunqPayment(raw, accountId, sourceAccount));
+    }
   }
 
   return transactions;
