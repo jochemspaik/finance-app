@@ -66,6 +66,24 @@ export default function TransactionsPage() {
 
   const categoryMap = new Map(categories.map(c => [c.id, c]));
 
+  async function bulkCategorize(ids: number[], categoryId: number) {
+    try {
+      const res = await fetch('/api/transactions/bulk-categorize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transactionIds: ids, categoryId }),
+      });
+      if (!res.ok) throw new Error(`${res.status}`);
+      const { updated } = await res.json();
+
+      const idSet = new Set(ids);
+      setTransactions(prev => prev.map(t => idSet.has(t.id) ? { ...t, categoryId } : t));
+      toast.success(`${updated} transacties gecategoriseerd`);
+    } catch {
+      toast.error('Bulk categorisatie mislukt');
+    }
+  }
+
   async function assignCategory(txId: number, categoryId: number, description: string) {
     const rulePattern = description.toLowerCase();
 
@@ -73,10 +91,12 @@ export default function TransactionsPage() {
       const res = await fetch(`/api/transactions/${txId}/category`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ categoryId, rulePattern }),
+        body: JSON.stringify({ categoryId, rulePattern, description }),
       });
 
       if (!res.ok) throw new Error(`${res.status}`);
+
+      const data = await res.json();
 
       setTransactions(prev =>
         prev.map(t => t.id === txId ? { ...t, categoryId } : t)
@@ -84,7 +104,20 @@ export default function TransactionsPage() {
       setEditingId(null);
 
       const cat = categoryMap.get(categoryId);
-      toast.success(`Gecategoriseerd als "${cat?.name}"`);
+
+      if (data.similar?.length > 0) {
+        const similarIds = data.similar.map((s: { id: number }) => s.id);
+        toast(`${data.similar.length} soortgelijke transacties gevonden`, {
+          description: `Ook als "${cat?.name}" categoriseren?`,
+          action: {
+            label: 'Ja, pas aan',
+            onClick: () => bulkCategorize(similarIds, categoryId),
+          },
+          duration: 8000,
+        });
+      } else {
+        toast.success(`Gecategoriseerd als "${cat?.name}"`);
+      }
     } catch {
       toast.error('Categorie toewijzen mislukt');
       setEditingId(null);

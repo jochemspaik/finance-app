@@ -5,7 +5,7 @@ import { seedCategories, seedGoals, backfillFixedCategories } from './db/seed.ts
 import { eq, desc, sql } from 'drizzle-orm';
 import { categories, transactions, imports } from './db/schema.ts';
 import { importTransactions } from './import.ts';
-import { createRuleFromCorrection } from './categorize.ts';
+import { createRuleFromCorrection, findSimilarUncategorized } from './categorize.ts';
 import { getDashboardData, getAvailableMonths, getAvailableAccounts, getTrendData, getCockpitData } from './dashboard.ts';
 import { aiCategorizeUncategorized, applyAiDecisions, validateDecisions, aiAvailable } from './ai-categorize.ts';
 import { getAllGoals, createGoal, updateGoal, deleteGoal } from './goals.ts';
@@ -47,8 +47,8 @@ app.post('/api/import', (req, res) => {
     return;
   }
 
-  if (sourceAccount !== 'bunq-prive') {
-    res.status(400).json({ error: 'sourceAccount must be: bunq-prive' });
+  if (typeof sourceAccount !== 'string' || !sourceAccount.trim()) {
+    res.status(400).json({ error: 'sourceAccount is required' });
     return;
   }
 
@@ -123,7 +123,7 @@ app.patch('/api/transactions/:id/category', (req, res) => {
     return;
   }
 
-  const { categoryId, rulePattern } = req.body ?? {};
+  const { categoryId, rulePattern, description } = req.body ?? {};
 
   if (typeof categoryId !== 'number' || categoryId <= 0) {
     res.status(400).json({ error: 'categoryId must be a positive number' });
@@ -141,7 +141,47 @@ app.patch('/api/transactions/:id/category', (req, res) => {
     createRuleFromCorrection(db, rulePattern, categoryId);
   }
 
-  res.json({ ok: true });
+  // Find similar uncategorized transactions
+  const similar = typeof description === 'string' && description.trim()
+    ? findSimilarUncategorized(db, description, id)
+    : [];
+
+  res.json({ ok: true, similar });
+});
+
+// Bulk categorize transactions
+app.post('/api/transactions/bulk-categorize', (req, res) => {
+  const { transactionIds, categoryId } = req.body ?? {};
+
+  if (!Array.isArray(transactionIds) || transactionIds.length === 0 || !transactionIds.every((id: unknown) => typeof id === 'number' && id > 0)) {
+    res.status(400).json({ error: 'transactionIds must be a non-empty array of positive numbers' });
+    return;
+  }
+
+  if (typeof categoryId !== 'number' || categoryId <= 0) {
+    res.status(400).json({ error: 'categoryId must be a positive number' });
+    return;
+  }
+
+  // Verify category exists
+  const cat = db.select().from(categories).where(eq(categories.id, categoryId)).all();
+  if (cat.length === 0) {
+    res.status(404).json({ error: 'Category not found' });
+    return;
+  }
+
+  let updated = 0;
+  for (const txId of transactionIds) {
+    const result = db.update(transactions)
+      .set({ categoryId })
+      .where(
+        sql`${transactions.id} = ${txId} AND ${transactions.categoryId} IS NULL`,
+      )
+      .run();
+    updated += result.changes;
+  }
+
+  res.json({ updated });
 });
 
 // AI categorization
@@ -182,8 +222,8 @@ app.get('/api/accounts', (_req, res) => {
 app.delete('/api/accounts/:account', (req, res) => {
   const account = req.params.account;
 
-  if (account !== 'bunq-prive') {
-    res.status(400).json({ error: 'Invalid account. Must be: bunq-prive' });
+  if (!account || !account.trim()) {
+    res.status(400).json({ error: 'Account name is required' });
     return;
   }
 
