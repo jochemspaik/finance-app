@@ -1,0 +1,460 @@
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import CockpitPage from '@/pages/CockpitPage';
+
+// --- Test data ---
+
+const MONTHS = ['2026-02', '2026-01', '2025-12'];
+
+const COCKPIT_FEB = {
+  income: 403400,
+  fixedExpenses: -350800,
+  variableExpenses: -31000,
+  budget: 52600,
+  remaining: 21600,
+  uncategorizedCount: 3,
+};
+
+const COCKPIT_JAN = {
+  income: 390000,
+  fixedExpenses: -340000,
+  variableExpenses: -25000,
+  budget: 50000,
+  remaining: 25000,
+  uncategorizedCount: 0,
+};
+
+const GOALS = [
+  {
+    id: 1,
+    name: 'Lopende rekening',
+    type: 'buffer',
+    targetCents: 100000,
+    currentCents: 28000,
+    monthlyTargetCents: null,
+    monthlyPaymentCents: null,
+    interestRate: null,
+    priority: 1,
+    icon: null,
+    createdAt: '2025-01-01',
+  },
+  {
+    id: 2,
+    name: 'DUO schuld',
+    type: 'debt',
+    targetCents: null,
+    currentCents: 4336000,
+    monthlyTargetCents: null,
+    monthlyPaymentCents: 40400,
+    interestRate: 0.46,
+    priority: 2,
+    icon: null,
+    createdAt: '2025-01-01',
+  },
+  {
+    id: 3,
+    name: 'Pensioen',
+    type: 'pension',
+    targetCents: null,
+    currentCents: 0,
+    monthlyTargetCents: 96000,
+    monthlyPaymentCents: null,
+    interestRate: null,
+    priority: 3,
+    icon: null,
+    createdAt: '2025-01-01',
+  },
+  {
+    id: 4,
+    name: 'Crypto (Bitvavo)',
+    type: 'investment',
+    targetCents: null,
+    currentCents: 128400,
+    monthlyTargetCents: null,
+    monthlyPaymentCents: null,
+    interestRate: null,
+    priority: 4,
+    icon: null,
+    createdAt: '2025-01-01',
+  },
+  {
+    id: 5,
+    name: 'Sparen Maya',
+    type: 'saving',
+    targetCents: null,
+    currentCents: 30000,
+    monthlyTargetCents: null,
+    monthlyPaymentCents: 10000,
+    interestRate: null,
+    priority: 5,
+    icon: null,
+    createdAt: '2025-01-01',
+  },
+];
+
+const CATEGORIES = [
+  { id: 1, name: 'Wonen', color: '#ef4444', isFixed: 1 },
+  { id: 2, name: 'Boodschappen', color: '#f59e0b', isFixed: 0 },
+  { id: 3, name: 'Transfer', color: '#6b7280', isFixed: 0 },
+  { id: 4, name: 'Inkomen', color: '#22c55e', isFixed: 0 },
+];
+
+// --- Helpers ---
+
+function mockFetch(overrides?: {
+  months?: string[];
+  cockpit?: Record<string, unknown>;
+  goals?: Record<string, unknown>[];
+  categories?: Record<string, unknown>[];
+}) {
+  const months = overrides?.months ?? MONTHS;
+  const cockpit = overrides?.cockpit ?? COCKPIT_FEB;
+  const goals = overrides?.goals ?? GOALS;
+  const categories = overrides?.categories ?? CATEGORIES;
+
+  return vi.fn().mockImplementation((url: string) => {
+    if (url.includes('/api/dashboard/months')) {
+      return Promise.resolve({ ok: true, json: async () => months });
+    }
+    if (url.includes('/api/cockpit')) {
+      // Return different data based on month param
+      if (url.includes('month=2026-01')) {
+        return Promise.resolve({ ok: true, json: async () => COCKPIT_JAN });
+      }
+      return Promise.resolve({ ok: true, json: async () => cockpit });
+    }
+    if (url.includes('/api/categories')) {
+      return Promise.resolve({ ok: true, json: async () => categories });
+    }
+    if (url.includes('/api/goals')) {
+      return Promise.resolve({ ok: true, json: async () => goals });
+    }
+    if (url.includes('/api/imports')) {
+      return Promise.resolve({ ok: true, json: async () => [] });
+    }
+    return Promise.resolve({ ok: false, json: async () => ({ error: 'unknown' }) });
+  });
+}
+
+function renderCockpitPage() {
+  return render(
+    <MemoryRouter>
+      <CockpitPage />
+    </MemoryRouter>,
+  );
+}
+
+// --- Tests ---
+
+describe('CockpitPage', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', mockFetch());
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  describe('data fetching', () => {
+    it('fetches months, cockpit data, and goals on mount', async () => {
+      const fetchMock = mockFetch();
+      vi.stubGlobal('fetch', fetchMock);
+      renderCockpitPage();
+
+      await waitFor(() => {
+        const urls = fetchMock.mock.calls.map((c: [string]) => c[0]);
+        expect(urls.some((u: string) => u.includes('/api/dashboard/months'))).toBe(true);
+        expect(urls.some((u: string) => u.includes('/api/cockpit'))).toBe(true);
+        expect(urls.some((u: string) => u.includes('/api/goals'))).toBe(true);
+      });
+    });
+
+    it('shows loading state before data arrives', () => {
+      // Never-resolving fetch to keep loading
+      vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise(() => {})));
+      renderCockpitPage();
+      expect(screen.getByText('Laden...')).toBeInTheDocument();
+    });
+
+    it('shows error message when fetch fails', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network')));
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText(/verbinding/i)).toBeInTheDocument();
+      });
+    });
+  });
+
+  describe('month selector', () => {
+    it('renders the month selector with formatted month names', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText(/nog te besteden/i)).toBeInTheDocument();
+      });
+
+      const select = screen.getByRole('combobox');
+      expect(select).toBeInTheDocument();
+      // The formatted month appears in both the subtitle and option
+      expect((select as HTMLSelectElement).value).toBe('2026-02');
+    });
+
+    it('navigates to previous month when left arrow is clicked', async () => {
+      const fetchMock = mockFetch();
+      vi.stubGlobal('fetch', fetchMock);
+      renderCockpitPage();
+
+      await waitFor(() => {
+        expect(screen.getByText(/nog te besteden/i)).toBeInTheDocument();
+      });
+
+      // Click the left arrow (previous month)
+      const buttons = screen.getAllByRole('button');
+      const leftArrow = buttons.find(b => b.textContent === '\u2190');
+      expect(leftArrow).toBeDefined();
+      fireEvent.click(leftArrow!);
+
+      await waitFor(() => {
+        // Should now show januari 2026
+        const select = screen.getByRole('combobox') as HTMLSelectElement;
+        expect(select.value).toBe('2026-01');
+      });
+    });
+
+    it('disables left arrow on oldest month', async () => {
+      vi.stubGlobal('fetch', mockFetch({ months: ['2026-02'] }));
+      renderCockpitPage();
+
+      await waitFor(() => {
+        expect(screen.getByText(/nog te besteden/i)).toBeInTheDocument();
+      });
+
+      const buttons = screen.getAllByRole('button');
+      const leftArrow = buttons.find(b => b.textContent === '\u2190');
+      expect(leftArrow).toBeDisabled();
+    });
+
+    it('disables right arrow on newest month', async () => {
+      renderCockpitPage();
+
+      await waitFor(() => {
+        expect(screen.getByText(/nog te besteden/i)).toBeInTheDocument();
+      });
+
+      const buttons = screen.getAllByRole('button');
+      const rightArrow = buttons.find(b => b.textContent === '\u2192');
+      expect(rightArrow).toBeDisabled();
+    });
+  });
+
+  describe('hero section - nog te besteden', () => {
+    it('displays the remaining budget amount', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        // 21600 cents = 216.00 euro
+        expect(screen.getByText(/216,00/)).toBeInTheDocument();
+      });
+    });
+
+    it('displays "Nog te besteden" label', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText(/nog te besteden/i)).toBeInTheDocument();
+      });
+    });
+
+    it('displays the total variable budget', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        // 52600 cents = 526.00 euro
+        expect(screen.getByText(/526,00/)).toBeInTheDocument();
+      });
+    });
+
+    it('renders a progress bar', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByTestId('budget-progress')).toBeInTheDocument();
+      });
+    });
+
+    it('progress bar shows spent percentage (not remaining)', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        const bar = screen.getByTestId('budget-progress-fill');
+        // Spent = budget - remaining = 52600 - 21600 = 31000
+        // Percentage = 31000 / 52600 * 100 = ~58.9%
+        const width = bar.style.width;
+        const pct = parseFloat(width);
+        expect(pct).toBeGreaterThan(55);
+        expect(pct).toBeLessThan(62);
+      });
+    });
+
+    it('progress bar is green when > 20% remaining', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        const bar = screen.getByTestId('budget-progress-fill');
+        // remaining/budget = 21600/52600 = ~41% > 20% → green
+        expect(bar.style.backgroundColor).toBe('rgb(52, 211, 153)'); // #34d399
+      });
+    });
+
+    it('progress bar is yellow when 5-20% remaining', async () => {
+      vi.stubGlobal('fetch', mockFetch({
+        cockpit: { ...COCKPIT_FEB, remaining: 7890, budget: 52600 },
+      }));
+      renderCockpitPage();
+      await waitFor(() => {
+        const bar = screen.getByTestId('budget-progress-fill');
+        // remaining/budget = 7890/52600 = ~15% → yellow
+        expect(bar.style.backgroundColor).toBe('rgb(250, 204, 21)'); // #facc15
+      });
+    });
+
+    it('progress bar is red when < 5% remaining', async () => {
+      vi.stubGlobal('fetch', mockFetch({
+        cockpit: { ...COCKPIT_FEB, remaining: 1000, budget: 52600 },
+      }));
+      renderCockpitPage();
+      await waitFor(() => {
+        const bar = screen.getByTestId('budget-progress-fill');
+        // remaining/budget = 1000/52600 = ~1.9% → red
+        expect(bar.style.backgroundColor).toBe('rgb(248, 113, 113)'); // #f87171
+      });
+    });
+
+    it('shows "Budget overschreden" with red amount when remaining is negative', async () => {
+      vi.stubGlobal('fetch', mockFetch({
+        cockpit: { ...COCKPIT_FEB, remaining: -15000, budget: 52600 },
+      }));
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText(/budget overschreden/i)).toBeInTheDocument();
+        // Should show the absolute value: 15000 cents = 150,00
+        expect(screen.getByText(/150,00/)).toBeInTheDocument();
+        // Should NOT show "Nog te besteden"
+        expect(screen.queryByText(/nog te besteden/i)).not.toBeInTheDocument();
+      });
+    });
+  });
+
+  describe('breakdown section', () => {
+    it('displays income', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText('Inkomen')).toBeInTheDocument();
+        // 403400 cents = 4.034,00
+        expect(screen.getByText(/4\.034,00/)).toBeInTheDocument();
+      });
+    });
+
+    it('displays fixed expenses', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText('Vaste lasten')).toBeInTheDocument();
+        // -350800 cents = -3.508,00
+        expect(screen.getByText(/3\.508,00/)).toBeInTheDocument();
+      });
+    });
+
+    it('displays variable expenses', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText('Variabel')).toBeInTheDocument();
+        // -31000 cents = -310,00
+        expect(screen.getByText(/310,00/)).toBeInTheDocument();
+      });
+    });
+  });
+
+  describe('goals section', () => {
+    it('displays the "Doelen" heading', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText('Doelen')).toBeInTheDocument();
+      });
+    });
+
+    it('renders buffer goal with progress bar and percentage', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText('Lopende rekening')).toBeInTheDocument();
+        // 28000 / 100000 = 28%
+        expect(screen.getByText(/28%/)).toBeInTheDocument();
+      });
+    });
+
+    it('renders debt goal with payoff projection', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText('DUO schuld')).toBeInTheDocument();
+        // 4336000 / 40400 = ~107 months from now
+        // Should show some future date
+        expect(screen.getByText(/schuldenvrij/i)).toBeInTheDocument();
+      });
+    });
+
+    it('renders pension goal with monthly target', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText('Pensioen')).toBeInTheDocument();
+        expect(screen.getByText(/960/)).toBeInTheDocument();
+      });
+    });
+
+    it('renders investment goal with current value', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText('Crypto (Bitvavo)')).toBeInTheDocument();
+        expect(screen.getByText(/1\.284,00/)).toBeInTheDocument();
+      });
+    });
+
+    it('renders saving goal without target', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText('Sparen Maya')).toBeInTheDocument();
+        expect(screen.getByText(/100/)).toBeInTheDocument();
+      });
+    });
+  });
+
+  describe('CTA buttons', () => {
+    it('renders "Maandafsluiting" link to /close', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        const link = screen.getByRole('link', { name: /maandafsluiting/i });
+        expect(link).toBeInTheDocument();
+        expect(link).toHaveAttribute('href', '/close');
+      });
+    });
+
+    it('renders "Klaar met deze maand?" prompt', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText(/klaar met deze maand/i)).toBeInTheDocument();
+      });
+    });
+  });
+
+  describe('uncategorized warning', () => {
+    it('shows uncategorized count when > 0', async () => {
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText(/3 ongecategoriseerd/i)).toBeInTheDocument();
+      });
+    });
+
+    it('hides uncategorized warning when count is 0', async () => {
+      vi.stubGlobal('fetch', mockFetch({
+        cockpit: { ...COCKPIT_FEB, uncategorizedCount: 0 },
+      }));
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText(/nog te besteden/i)).toBeInTheDocument();
+      });
+      expect(screen.queryByText(/ongecategoriseerd/i)).not.toBeInTheDocument();
+    });
+  });
+});

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { parseAmountToCents } from '../../src/lib/parsers/amount.ts';
 
 describe('parseAmountToCents', () => {
-  describe('dot-decimal (Revolut)', () => {
+  describe('dot-decimal', () => {
     it('parses negative amount', () => {
       expect(parseAmountToCents('-4.09', 'dot-decimal')).toBe(-409);
     });

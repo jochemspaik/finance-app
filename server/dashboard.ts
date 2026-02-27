@@ -1,6 +1,27 @@
-import { sql, and, eq, ne, isNull, or, desc, asc } from 'drizzle-orm';
+import { sql, and, eq, ne, isNull, or, desc, asc, type SQL } from 'drizzle-orm';
 import * as schema from './db/schema.ts';
 import type { Db } from './db/index.ts';
+
+/** Build base WHERE conditions for a month, excluding Transfer category. */
+function monthConditions(db: Db, month: string, account?: string): SQL[] {
+  const transferCat = db.select({ id: schema.categories.id })
+    .from(schema.categories)
+    .where(eq(schema.categories.name, 'Transfer'))
+    .all();
+  const transferId = transferCat.length > 0 ? transferCat[0].id : -1;
+
+  const conditions: SQL[] = [
+    sql`${schema.transactions.date} LIKE ${`${month}%`}`,
+    or(
+      isNull(schema.transactions.categoryId),
+      ne(schema.transactions.categoryId, transferId),
+    )!,
+  ];
+  if (account) {
+    conditions.push(eq(schema.transactions.sourceAccount, account));
+  }
+  return conditions;
+}
 
 interface CategoryBreakdownItem {
   categoryId: number | null;
@@ -33,25 +54,7 @@ interface TrendMonth {
 }
 
 export function getDashboardData(db: Db, month: string, account?: string): DashboardData {
-  // Find the Transfer category ID to exclude
-  const transferCat = db.select({ id: schema.categories.id })
-    .from(schema.categories)
-    .where(eq(schema.categories.name, 'Transfer'))
-    .all();
-  const transferId = transferCat.length > 0 ? transferCat[0].id : -1;
-
-  // Get all transactions for this month, excluding Transfer
-  const monthPrefix = `${month}%`;
-  const conditions = [
-    sql`${schema.transactions.date} LIKE ${monthPrefix}`,
-    or(
-      isNull(schema.transactions.categoryId),
-      ne(schema.transactions.categoryId, transferId),
-    ),
-  ];
-  if (account) {
-    conditions.push(eq(schema.transactions.sourceAccount, account));
-  }
+  const conditions = monthConditions(db, month, account);
 
   const rows = db.select({
     categoryId: schema.transactions.categoryId,
@@ -98,7 +101,7 @@ export function getDashboardData(db: Db, month: string, account?: string): Dashb
     const cat = catId !== null ? catMap.get(catId) : null;
     categoryBreakdown.push({
       categoryId: catId,
-      name: cat ? cat.name : 'Uncategorized',
+      name: cat ? cat.name : 'Ongecategoriseerd',
       color: cat?.color || '#9ca3af',
       totalCents: group.totalCents,
       count: group.count,
@@ -110,16 +113,9 @@ export function getDashboardData(db: Db, month: string, account?: string): Dashb
 
   // Top 5 expenses (most negative first), excluding Transfer
   const topConditions = [
-    sql`${schema.transactions.date} LIKE ${monthPrefix}`,
+    ...monthConditions(db, month, account),
     sql`${schema.transactions.amountCents} < 0`,
-    or(
-      isNull(schema.transactions.categoryId),
-      ne(schema.transactions.categoryId, transferId),
-    ),
   ];
-  if (account) {
-    topConditions.push(eq(schema.transactions.sourceAccount, account));
-  }
 
   const topExpenses = db.select({
     id: schema.transactions.id,
@@ -134,8 +130,8 @@ export function getDashboardData(db: Db, month: string, account?: string): Dashb
     .all();
 
   // Count uncategorized transactions in this month
-  const uncatConditions = [
-    sql`${schema.transactions.date} LIKE ${monthPrefix}`,
+  const uncatConditions: SQL[] = [
+    sql`${schema.transactions.date} LIKE ${`${month}%`}`,
     isNull(schema.transactions.categoryId),
   ];
   if (account) {
@@ -190,6 +186,68 @@ export function getAvailableAccounts(db: Db): string[] {
     .all();
 
   return rows.map(r => r.account);
+}
+
+interface CockpitData {
+  income: number;           // sum of positive transactions (cents)
+  fixedExpenses: number;    // sum of negative transactions where category.is_fixed = 1 (negative number)
+  variableExpenses: number; // sum of negative transactions where category.is_fixed = 0 or uncategorized (negative number)
+  budget: number;           // income - |fixedExpenses|
+  remaining: number;        // budget - |variableExpenses|
+  uncategorizedCount: number;
+}
+
+export function getCockpitData(db: Db, month: string, account?: string): CockpitData {
+  const conditions = monthConditions(db, month, account);
+
+  const rows = db.select({
+    categoryId: schema.transactions.categoryId,
+    amountCents: schema.transactions.amountCents,
+  })
+    .from(schema.transactions)
+    .where(and(...conditions))
+    .all();
+
+  // Build a map of category id -> isFixed
+  const allCategories = db.select({ id: schema.categories.id, isFixed: schema.categories.isFixed })
+    .from(schema.categories)
+    .all();
+  const fixedMap = new Map(allCategories.map(c => [c.id, c.isFixed] as const));
+
+  let income = 0;
+  let fixedExpenses = 0;
+  let variableExpenses = 0;
+  let uncategorizedCount = 0;
+
+  for (const row of rows) {
+    if (row.amountCents >= 0) {
+      income += row.amountCents;
+    } else {
+      // Negative transaction: check if fixed or variable
+      const isFixed = row.categoryId !== null ? fixedMap.get(row.categoryId) : undefined;
+      if (isFixed === 1) {
+        fixedExpenses += row.amountCents;
+      } else {
+        variableExpenses += row.amountCents;
+      }
+    }
+
+    if (row.categoryId === null && row.amountCents < 0) {
+      uncategorizedCount++;
+    }
+  }
+
+  const budget = income - Math.abs(fixedExpenses);
+  const remaining = budget - Math.abs(variableExpenses);
+
+  return {
+    income,
+    fixedExpenses,
+    variableExpenses,
+    budget,
+    remaining,
+    uncategorizedCount,
+  };
 }
 
 export function getTrendData(db: Db, monthCount: number, account?: string): TrendMonth[] {

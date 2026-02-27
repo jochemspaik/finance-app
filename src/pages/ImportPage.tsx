@@ -1,9 +1,9 @@
-import { useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { parseCSV, detectFormat } from '@/lib/parsers';
+import { parseCSV } from '@/lib/parsers';
 
 interface ImportResult {
   imported: number;
@@ -19,6 +19,16 @@ interface FileResult {
   error?: string;
 }
 
+interface ImportRecord {
+  id: number;
+  filename: string;
+  sourceFormat: string;
+  sourceAccount: string;
+  rowsImported: number;
+  rowsSkipped: number;
+  importedAt: string;
+}
+
 export default function ImportPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
@@ -26,11 +36,19 @@ export default function ImportPage() {
   const [currentFile, setCurrentFile] = useState<string | null>(null);
   const [results, setResults] = useState<FileResult[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [importHistory, setImportHistory] = useState<ImportRecord[]>([]);
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/imports')
+      .then(r => r.json())
+      .then(setImportHistory)
+      .catch(() => {});
+  }, []);
 
   async function processFile(file: File): Promise<FileResult> {
     try {
       const text = await file.text();
-      const format = detectFormat(text);
       const { transactions, errors: parseErrors } = parseCSV(text);
 
       if (parseErrors.length > 0) {
@@ -41,25 +59,34 @@ export default function ImportPage() {
         return { filename: file.name, status: 'success', imported: 0, skipped: 0 };
       }
 
-      const sourceAccount = format === 'revolut' ? 'revolut-holdings' : 'bunq-prive';
-
       const res = await fetch('/api/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           transactions,
           filename: file.name,
-          sourceFormat: format,
-          sourceAccount,
+          sourceFormat: 'bunq',
+          sourceAccount: 'bunq-prive',
         }),
       });
 
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Import mislukt');
+        const errBody = await res.text();
+        let message = 'Import mislukt';
+        try {
+          const err = JSON.parse(errBody);
+          message = err.error || message;
+        } catch {
+          message = errBody || `Server error (${res.status})`;
+        }
+        throw new Error(message);
       }
 
-      const result: ImportResult = await res.json();
+      const resBody = await res.text();
+      if (!resBody) {
+        throw new Error('Server gaf een leeg antwoord');
+      }
+      const result: ImportResult = JSON.parse(resBody);
       return {
         filename: file.name,
         status: 'success',
@@ -91,6 +118,12 @@ export default function ImportPage() {
     setCurrentFile(null);
     setLoading(false);
     if (fileRef.current) fileRef.current.value = '';
+
+    // Refresh import history
+    fetch('/api/imports')
+      .then(r => r.json())
+      .then(setImportHistory)
+      .catch(() => {});
   }
 
   const handleDragEnter = useCallback((e: React.DragEvent) => {
@@ -125,16 +158,67 @@ export default function ImportPage() {
     }
   }
 
+  async function handleBunqSync() {
+    setIsSyncing(true);
+    try {
+      const res = await fetch('/api/sync/bunq', { method: 'POST' });
+      const data = await res.json();
+
+      if (!res.ok) {
+        toast.error(data.error ?? 'Synchronisatie mislukt');
+        return;
+      }
+
+      if (data.imported > 0) {
+        toast.success(`${data.imported} nieuwe transacties opgehaald (${data.skipped} overgeslagen)`);
+        navigate('/review');
+      } else {
+        toast.success(`Alles is al up-to-date (${data.fetched} opgehaald, ${data.skipped} overgeslagen)`);
+      }
+
+      // Refresh import history
+      fetch('/api/imports').then(r => r.json()).then(setImportHistory).catch(() => {});
+    } catch {
+      toast.error('Kan geen verbinding maken met Bunq');
+    } finally {
+      setIsSyncing(false);
+    }
+  }
+
   const totalImported = results.reduce((sum, r) => sum + (r.imported ?? 0), 0);
 
   return (
     <div className="p-6 pt-8">
       <h1 className="text-lg font-semibold tracking-tight mb-1">Import</h1>
       <p className="text-[13px] text-muted-foreground mb-6">
-        Upload een CSV-export van Revolut of Bunq.
+        Exporteer je transacties vanuit de Bunq app als CSV. Duplicaten worden automatisch overgeslagen.
       </p>
 
+      <Card className="p-5 max-w-md border-border/50 mb-6">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <p className="text-[13px] font-medium">Bunq Live Sync</p>
+            <p className="text-[11px] text-muted-foreground">Haal de laatste 14 dagen op via de Bunq API</p>
+          </div>
+        </div>
+        <Button
+          onClick={handleBunqSync}
+          disabled={isSyncing}
+          className="w-full rounded-lg"
+        >
+          {isSyncing ? (
+            <span className="flex items-center gap-2">
+              <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+              Bezig met ophalen van je Bunq transacties...
+            </span>
+          ) : (
+            'Synchroniseer met Bunq'
+          )}
+        </Button>
+      </Card>
+
       <Card className="p-5 max-w-md border-border/50">
+        <p className="text-[11px] text-muted-foreground mb-3">Of importeer handmatig via CSV</p>
         <div
           data-testid="drop-zone"
           onClick={() => fileRef.current?.click()}
@@ -210,6 +294,39 @@ export default function ImportPage() {
           </Button>
         )}
       </Card>
+
+      {importHistory.length > 0 && (
+        <div className="mt-8 max-w-md">
+          <h2 className="text-[13px] font-medium text-muted-foreground mb-3">Eerdere imports</h2>
+          <div className="border border-border/30 rounded-lg overflow-hidden">
+            {importHistory.map((imp, i) => (
+              <div
+                key={imp.id}
+                className={`flex items-center justify-between px-3 py-2 text-[13px] ${
+                  i < importHistory.length - 1 ? 'border-b border-border/20' : ''
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate">{imp.filename}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {new Date(imp.importedAt).toLocaleDateString('nl-NL', {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </p>
+                </div>
+                <p className="text-[11px] text-muted-foreground shrink-0 ml-3">
+                  {imp.rowsImported} rijen
+                  {imp.rowsSkipped > 0 && `, ${imp.rowsSkipped} overgeslagen`}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

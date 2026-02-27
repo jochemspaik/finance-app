@@ -1,6 +1,9 @@
-import { eq, isNull, desc, sql } from 'drizzle-orm';
+import { eq, isNull, desc, sql, ne, like, and } from 'drizzle-orm';
 import * as schema from './db/schema.ts';
 import type { Db } from './db/index.ts';
+
+const SIMILAR_MAX_RESULTS = 50;
+const MIN_COUNTERPARTY_LENGTH = 3;
 
 export type Rule = typeof schema.categorizationRules.$inferSelect;
 
@@ -70,6 +73,42 @@ export function applyCategorizationRules(db: Db): void {
       }
     }
   }
+}
+
+/** Extract the counterparty name (before " - ") from a transaction description */
+export function extractCounterparty(description: string): string {
+  const separatorIndex = description.indexOf(' - ');
+  const raw = separatorIndex >= 0 ? description.slice(0, separatorIndex) : description;
+  return raw.trim().toLowerCase();
+}
+
+/** Find uncategorized transactions with the same counterparty */
+export function findSimilarUncategorized(
+  db: Db,
+  description: string,
+  excludeId: number,
+): { id: number; description: string; amountCents: number; date: string }[] {
+  const counterparty = extractCounterparty(description);
+
+  if (counterparty.length < MIN_COUNTERPARTY_LENGTH) return [];
+
+  return db.select({
+    id: schema.transactions.id,
+    description: schema.transactions.description,
+    amountCents: schema.transactions.amountCents,
+    date: schema.transactions.date,
+  })
+    .from(schema.transactions)
+    .where(
+      and(
+        isNull(schema.transactions.categoryId),
+        ne(schema.transactions.id, excludeId),
+        like(sql`LOWER(${schema.transactions.description})`, `%${counterparty}%`),
+      ),
+    )
+    .orderBy(desc(schema.transactions.date))
+    .limit(SIMILAR_MAX_RESULTS)
+    .all();
 }
 
 export function createRuleFromCorrection(db: Db, pattern: string, categoryId: number): void {

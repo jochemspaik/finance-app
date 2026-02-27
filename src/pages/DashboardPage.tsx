@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { MonthSelector } from '@/components/MonthSelector';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import { BarChart, Bar, XAxis, YAxis, Cell, LineChart, Line, Legend, CartesianGrid } from 'recharts';
-import { formatEuro, formatEuroCompact } from '@/lib/format';
+import { BarChart, Bar, XAxis, YAxis, Cell, LineChart, Line, Area, Legend } from 'recharts';
+import { formatEuro, formatEuroCompact, formatMonth, formatMonthShort } from '@/lib/format';
 
 interface CategoryBreakdown {
   categoryId: number | null;
@@ -37,14 +38,7 @@ interface TrendMonth {
   totalIncome: number;
 }
 
-function formatMonthShort(m: string): string {
-  const [year, month] = m.split('-');
-  const date = new Date(parseInt(year), parseInt(month) - 1);
-  return date.toLocaleDateString('nl-NL', { month: 'short' });
-}
-
 const ACCOUNT_LABELS: Record<string, string> = {
-  'revolut-holdings': 'Revolut',
   'bunq-prive': 'Bunq',
 };
 
@@ -54,6 +48,7 @@ export default function DashboardPage() {
   const [accounts, setAccounts] = useState<string[]>([]);
   const [selectedAccount, setSelectedAccount] = useState<string>('');
   const [data, setData] = useState<DashboardData | null>(null);
+  const [prevData, setPrevData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('overview');
   const [trendData, setTrendData] = useState<TrendMonth[]>([]);
@@ -92,6 +87,24 @@ export default function DashboardPage() {
       .catch(() => setError('Dashboard data laden mislukt'));
   }, [selectedMonth, accountParam]);
 
+  const monthIdx = months.indexOf(selectedMonth);
+
+  // Fetch previous month for KPI delta comparison
+  useEffect(() => {
+    const prevMonth = monthIdx >= 0 && monthIdx < months.length - 1 ? months[monthIdx + 1] : null;
+    if (!prevMonth) {
+      setPrevData(null);
+      return;
+    }
+    fetch(`/api/dashboard?month=${prevMonth}${accountParam}`)
+      .then(r => {
+        if (!r.ok) throw new Error(`${r.status}`);
+        return r.json();
+      })
+      .then(setPrevData)
+      .catch(() => setPrevData(null));
+  }, [selectedMonth, accountParam, monthIdx, months]);
+
   useEffect(() => {
     if (activeTab !== 'trends') return;
     fetch(`/api/dashboard/trends?months=6${accountParam}`)
@@ -100,19 +113,18 @@ export default function DashboardPage() {
       .catch(() => {});
   }, [activeTab, accountParam]);
 
-  const monthIdx = months.indexOf(selectedMonth);
-
-  function formatMonth(m: string): string {
-    const [year, month] = m.split('-');
-    const date = new Date(parseInt(year), parseInt(month) - 1);
-    return date.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
+  function deltaLabel(current: number, previous: number | undefined): string | null {
+    if (previous === undefined || previous === 0) return null;
+    const pct = Math.round(((current - previous) / Math.abs(previous)) * 100);
+    if (pct === 0) return null;
+    return `${pct > 0 ? '+' : ''}${pct}%`;
   }
 
-  const chartData = data?.categoryBreakdown.map(c => ({
+  const chartData = (data?.categoryBreakdown.map(c => ({
     name: c.name,
     amount: Math.abs(c.totalCents) / 100,
     fill: c.color,
-  })) ?? [];
+  })) ?? []).sort((a, b) => b.amount - a.amount);
 
   const chartConfig: ChartConfig = {
     amount: { label: 'Bedrag' },
@@ -135,7 +147,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="p-6 pt-8">
+    <div className="p-4 sm:p-6 pt-6 sm:pt-8">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-lg font-semibold tracking-tight">Dashboard</h1>
@@ -157,35 +169,7 @@ export default function DashboardPage() {
                 ))}
               </select>
             )}
-            <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 p-0 rounded-lg"
-              disabled={monthIdx >= months.length - 1}
-              onClick={() => setSelectedMonth(months[monthIdx + 1])}
-            >
-              &larr;
-            </Button>
-            <select
-              className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1 bg-card text-foreground capitalize"
-              value={selectedMonth}
-              onChange={e => setSelectedMonth(e.target.value)}
-            >
-              {months.map(m => (
-                <option key={m} value={m}>{formatMonth(m)}</option>
-              ))}
-            </select>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 p-0 rounded-lg"
-              disabled={monthIdx <= 0}
-              onClick={() => setSelectedMonth(months[monthIdx - 1])}
-            >
-              &rarr;
-            </Button>
-            </div>
+            <MonthSelector months={months} selectedMonth={selectedMonth} onSelect={setSelectedMonth} />
           </div>
         )}
       </div>
@@ -198,24 +182,43 @@ export default function DashboardPage() {
         </p>
       ) : (
         <>
-          <div className="grid grid-cols-3 gap-3 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
             <Card className="p-4 border-border/50">
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Uitgaven</p>
               <p className="text-lg font-semibold tabular-nums text-red-400">
                 {formatEuro(data.totalExpenses)}
               </p>
+              {(() => {
+                const d = deltaLabel(Math.abs(data.totalExpenses), prevData ? Math.abs(prevData.totalExpenses) : undefined);
+                if (!d) return null;
+                // For expenses: increase is bad (red), decrease is good (green)
+                const isUp = d.startsWith('+');
+                return <p className={`text-[11px] tabular-nums mt-0.5 ${isUp ? 'text-red-400/70' : 'text-emerald-400/70'}`}>{d} vs vorige maand</p>;
+              })()}
             </Card>
             <Card className="p-4 border-border/50">
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Inkomen</p>
               <p className="text-lg font-semibold tabular-nums text-emerald-400">
                 {formatEuro(data.totalIncome)}
               </p>
+              {(() => {
+                const d = deltaLabel(data.totalIncome, prevData?.totalIncome);
+                if (!d) return null;
+                const isUp = d.startsWith('+');
+                return <p className={`text-[11px] tabular-nums mt-0.5 ${isUp ? 'text-emerald-400/70' : 'text-red-400/70'}`}>{d} vs vorige maand</p>;
+              })()}
             </Card>
             <Card className="p-4 border-border/50">
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Netto</p>
               <p className={`text-lg font-semibold tabular-nums ${data.net >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                 {formatEuro(data.net)}
               </p>
+              {(() => {
+                const d = deltaLabel(data.net, prevData?.net);
+                if (!d) return null;
+                const isUp = d.startsWith('+');
+                return <p className={`text-[11px] tabular-nums mt-0.5 ${isUp ? 'text-emerald-400/70' : 'text-red-400/70'}`}>{d} vs vorige maand</p>;
+              })()}
             </Card>
           </div>
 
@@ -225,7 +228,7 @@ export default function DashboardPage() {
               <TabsTrigger value="trends">Trends</TabsTrigger>
             </TabsList>
 
-            <TabsContent value="overview" className="space-y-4 mt-4">
+            <TabsContent value="overview" className="space-y-6 mt-4">
               {chartData.length > 0 && (
                 <Card className="p-5 border-border/50">
                   <h2 className="text-[13px] font-medium text-muted-foreground mb-4">Uitgaven per categorie</h2>
@@ -298,17 +301,17 @@ export default function DashboardPage() {
                       </p>
                     </div>
                     <Link
-                      to="/transactions"
+                      to="/review"
                       className="text-[13px] text-amber-400 hover:text-amber-300 font-medium"
                     >
-                      Bekijken
+                      Categoriseer met AI
                     </Link>
                   </div>
                 </Card>
               )}
             </TabsContent>
 
-            <TabsContent value="trends" className="space-y-4 mt-4">
+            <TabsContent value="trends" className="space-y-6 mt-4">
               {trendChartData.length > 0 ? (
                 <>
                   <Card className="p-5 border-border/50">
@@ -318,7 +321,6 @@ export default function DashboardPage() {
                         data={trendChartData}
                         margin={{ left: 10, right: 10, top: 10, bottom: 0 }}
                       >
-                        <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
                         <XAxis
                           dataKey="month"
                           tick={{ fontSize: 11, fill: 'oklch(0.60 0.01 260)' }}
@@ -354,7 +356,12 @@ export default function DashboardPage() {
                         data={trendChartData}
                         margin={{ left: 10, right: 10, top: 10, bottom: 0 }}
                       >
-                        <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
+                        <defs>
+                          <linearGradient id="nettoGradient" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#60a5fa" stopOpacity={0.3} />
+                            <stop offset="100%" stopColor="#60a5fa" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
                         <XAxis
                           dataKey="month"
                           tick={{ fontSize: 11, fill: 'oklch(0.60 0.01 260)' }}
@@ -373,6 +380,12 @@ export default function DashboardPage() {
                               formatter={(value) => formatEuro(Number(value) * 100)}
                             />
                           }
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="netto"
+                          fill="url(#nettoGradient)"
+                          stroke="none"
                         />
                         <Line
                           type="monotone"

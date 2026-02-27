@@ -12,12 +12,8 @@ vi.mock('react-router-dom', async () => {
 
 // Mock parsers
 vi.mock('@/lib/parsers', () => ({
-  detectFormat: vi.fn((text: string) => {
-    if (text.includes('REVOLUT')) return 'revolut';
-    if (text.includes('BUNQ')) return 'bunq';
-    throw new Error('Onbekend CSV-formaat');
-  }),
   parseCSV: vi.fn((text: string) => {
+    if (text.includes('UNKNOWN')) throw new Error('Onbekend CSV-formaat');
     if (text.includes('EMPTY')) return { transactions: [], errors: [] };
     if (text.includes('PARSEERR'))
       return {
@@ -56,17 +52,37 @@ function createFile(name: string, content: string): File {
   return new File([content], name, { type: 'text/csv' });
 }
 
+const EMPTY_IMPORTS_RESPONSE = {
+  ok: true,
+  json: async () => [],
+  text: async () => '[]',
+};
+
 function mockFetchSuccess(imported: number, skipped: number) {
-  return vi.fn().mockResolvedValue({
-    ok: true,
-    json: async () => ({ imported, skipped, errors: [] }),
+  const body = JSON.stringify({ imported, skipped, errors: [] });
+  return vi.fn().mockImplementation((url: string) => {
+    if (url.includes('/api/imports')) {
+      return Promise.resolve(EMPTY_IMPORTS_RESPONSE);
+    }
+    return Promise.resolve({
+      ok: true,
+      json: async () => JSON.parse(body),
+      text: async () => body,
+    });
   });
 }
 
 function mockFetchError(message: string) {
-  return vi.fn().mockResolvedValue({
-    ok: false,
-    json: async () => ({ error: message }),
+  const body = JSON.stringify({ error: message });
+  return vi.fn().mockImplementation((url: string) => {
+    if (url.includes('/api/imports')) {
+      return Promise.resolve(EMPTY_IMPORTS_RESPONSE);
+    }
+    return Promise.resolve({
+      ok: false,
+      json: async () => JSON.parse(body),
+      text: async () => body,
+    });
   });
 }
 
@@ -113,31 +129,34 @@ describe('ImportPage', () => {
 
   describe('sequential file processing', () => {
     it('processes multiple files and shows per-file results', async () => {
-      const fetchMock = vi
-        .fn()
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ imported: 5, skipped: 1, errors: [] }),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ imported: 3, skipped: 0, errors: [] }),
-        });
+      const body1 = JSON.stringify({ imported: 5, skipped: 1, errors: [] });
+      const body2 = JSON.stringify({ imported: 3, skipped: 0, errors: [] });
+      const importResponses = [
+        { ok: true, json: async () => JSON.parse(body1), text: async () => body1 },
+        { ok: true, json: async () => JSON.parse(body2), text: async () => body2 },
+      ];
+      let importCallIdx = 0;
+      const fetchMock = vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/api/imports')) {
+          return Promise.resolve(EMPTY_IMPORTS_RESPONSE);
+        }
+        return Promise.resolve(importResponses[importCallIdx++]);
+      });
       vi.stubGlobal('fetch', fetchMock);
 
       renderImportPage();
       const input = document.querySelector('input[type="file"]') as HTMLInputElement;
 
       const files = [
-        createFile('revolut-jan.csv', 'REVOLUT,data'),
         createFile('bunq-jan.csv', 'BUNQ,data'),
+        createFile('bunq-feb.csv', 'BUNQ,data'),
       ];
 
       fireEvent.change(input, { target: { files } });
 
       await waitFor(() => {
-        expect(screen.getByText(/revolut-jan\.csv/)).toBeInTheDocument();
         expect(screen.getByText(/bunq-jan\.csv/)).toBeInTheDocument();
+        expect(screen.getByText(/bunq-feb\.csv/)).toBeInTheDocument();
       });
 
       // Both files show success
@@ -146,27 +165,33 @@ describe('ImportPage', () => {
         expect(screen.getByText(/3 ge.mporteerd/)).toBeInTheDocument();
       });
 
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const importCalls = fetchMock.mock.calls.filter(
+        ([url]: [string]) => url.includes('/api/import') && !url.includes('/api/imports'),
+      );
+      expect(importCalls).toHaveLength(2);
     });
 
     it('shows error for a failed file without breaking the batch', async () => {
-      const fetchMock = vi
-        .fn()
-        .mockResolvedValueOnce({
-          ok: false,
-          json: async () => ({ error: 'Server error' }),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ imported: 3, skipped: 0, errors: [] }),
-        });
+      const errBody = JSON.stringify({ error: 'Server error' });
+      const okBody = JSON.stringify({ imported: 3, skipped: 0, errors: [] });
+      const importResponses = [
+        { ok: false, json: async () => JSON.parse(errBody), text: async () => errBody },
+        { ok: true, json: async () => JSON.parse(okBody), text: async () => okBody },
+      ];
+      let importCallIdx = 0;
+      const fetchMock = vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/api/imports')) {
+          return Promise.resolve(EMPTY_IMPORTS_RESPONSE);
+        }
+        return Promise.resolve(importResponses[importCallIdx++]);
+      });
       vi.stubGlobal('fetch', fetchMock);
 
       renderImportPage();
       const input = document.querySelector('input[type="file"]') as HTMLInputElement;
 
       const files = [
-        createFile('bad-file.csv', 'REVOLUT,data'),
+        createFile('bad-file.csv', 'BUNQ,data'),
         createFile('good-file.csv', 'BUNQ,data'),
       ];
 
@@ -191,7 +216,7 @@ describe('ImportPage', () => {
 
       const files = [
         createFile('unknown.csv', 'UNKNOWN,format'),
-        createFile('good.csv', 'REVOLUT,data'),
+        createFile('good.csv', 'BUNQ,data'),
       ];
 
       fireEvent.change(input, { target: { files } });
@@ -202,8 +227,11 @@ describe('ImportPage', () => {
         expect(screen.getByText(/good\.csv/)).toBeInTheDocument();
       });
 
-      // Only the good file should have triggered a fetch
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      // Only the good file should have triggered an import fetch
+      const importCalls = fetchMock.mock.calls.filter(
+        ([url]: [string]) => url.includes('/api/import') && !url.includes('/api/imports'),
+      );
+      expect(importCalls).toHaveLength(1);
     });
   });
 
@@ -214,7 +242,7 @@ describe('ImportPage', () => {
       renderImportPage();
       const input = document.querySelector('input[type="file"]') as HTMLInputElement;
 
-      fireEvent.change(input, { target: { files: [createFile('test.csv', 'REVOLUT,data')] } });
+      fireEvent.change(input, { target: { files: [createFile('test.csv', 'BUNQ,data')] } });
 
       await waitFor(() => {
         expect(screen.getByRole('button', { name: /categoriseer met ai/i })).toBeInTheDocument();
@@ -227,7 +255,7 @@ describe('ImportPage', () => {
       renderImportPage();
       const input = document.querySelector('input[type="file"]') as HTMLInputElement;
 
-      fireEvent.change(input, { target: { files: [createFile('test.csv', 'REVOLUT,data')] } });
+      fireEvent.change(input, { target: { files: [createFile('test.csv', 'BUNQ,data')] } });
 
       await waitFor(() => {
         expect(screen.getByText(/test\.csv/)).toBeInTheDocument();
@@ -242,7 +270,7 @@ describe('ImportPage', () => {
       renderImportPage();
       const input = document.querySelector('input[type="file"]') as HTMLInputElement;
 
-      fireEvent.change(input, { target: { files: [createFile('test.csv', 'REVOLUT,data')] } });
+      fireEvent.change(input, { target: { files: [createFile('test.csv', 'BUNQ,data')] } });
 
       await waitFor(() => {
         expect(screen.getByRole('button', { name: /categoriseer met ai/i })).toBeInTheDocument();

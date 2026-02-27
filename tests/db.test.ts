@@ -15,8 +15,8 @@ describe('Database schema', () => {
     db.insert(schema.categories).values({ name: 'Test' }).run();
     db.insert(schema.imports).values({
       filename: 'test.csv',
-      sourceFormat: 'revolut',
-      sourceAccount: 'revolut-holdings',
+      sourceFormat: 'bunq',
+      sourceAccount: 'bunq-prive',
       rowsImported: 0,
       rowsSkipped: 0,
     }).run();
@@ -30,7 +30,7 @@ describe('Database schema', () => {
       date: '2025-01-01',
       description: 'Test',
       amountCents: -100,
-      sourceAccount: 'revolut-holdings',
+      sourceAccount: 'bunq-prive',
       dedupHash: 'hash-1',
     }).run();
 
@@ -53,7 +53,7 @@ describe('Database schema', () => {
       date: '2025-02-01',
       description: 'FK test',
       amountCents: -50,
-      sourceAccount: 'revolut-holdings',
+      sourceAccount: 'bunq-prive',
       dedupHash: 'hash-fk-test',
       categoryId: catId,
     }).run();

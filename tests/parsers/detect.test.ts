@@ -2,11 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { detectFormat } from '../../src/lib/parsers/detect.ts';
 
 describe('detectFormat', () => {
-  it('detects Revolut from headers', () => {
-    const csv = 'Date started (UTC),Date completed (UTC),ID,Type,State,Description\ndata';
-    expect(detectFormat(csv)).toBe('revolut');
-  });
-
   it('detects Bunq from headers', () => {
     const csv = '"Date","Interest Date","Amount","Account","Counterparty","Name","Description"\ndata';
     expect(detectFormat(csv)).toBe('bunq');

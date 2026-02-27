@@ -1,5 +1,6 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { formatEuro } from '@/lib/format';
@@ -31,6 +32,9 @@ export default function ReviewPage() {
   const [loading, setLoading] = useState(!cachedSuggestions);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [focusedIndex, setFocusedIndex] = useState(0);
+  const [dismissedIds, setDismissedIds] = useState<Set<number>>(new Set());
+  const containerRef = useRef<HTMLDivElement>(null);
 
   // Persist to module-level cache on every change
   useEffect(() => {
@@ -84,41 +88,57 @@ export default function ReviewPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  // Group suggestions by their resolved category name (sorted alphabetically)
   const categoryMap = new Map(categories.map(c => [c.id, c]));
 
-  const grouped = useCallback(() => {
-    const groups = new Map<string, AiSuggestion[]>();
-
-    for (const s of suggestions) {
-      const catId = decisions.get(s.transactionId) ?? s.suggestedCategoryId;
-      const catName = catId ? (categoryMap.get(catId)?.name ?? 'Onbekend') : 'Niet gecategoriseerd';
-
-      const group = groups.get(catName) ?? [];
-      group.push(s);
-      groups.set(catName, group);
-    }
-
-    // Sort: "Niet gecategoriseerd" first, then alphabetical
-    const entries = [...groups.entries()].sort(([a], [b]) => {
-      if (a === 'Niet gecategoriseerd') return -1;
-      if (b === 'Niet gecategoriseerd') return 1;
-      return a.localeCompare(b, 'nl');
+  // Sort: uncategorized first, then by date
+  const sortedSuggestions = useCallback(() => {
+    return [...suggestions].sort((a, b) => {
+      const aCatId = decisions.get(a.transactionId) ?? a.suggestedCategoryId;
+      const bCatId = decisions.get(b.transactionId) ?? b.suggestedCategoryId;
+      // Uncategorized first
+      if (!aCatId && bCatId) return -1;
+      if (aCatId && !bCatId) return 1;
+      // Then by date
+      return a.date.localeCompare(b.date);
     });
+  }, [suggestions, decisions])();
 
-    return entries;
-  }, [suggestions, decisions, categoryMap])();
+  // Visible cards (not yet dismissed via animation)
+  const visibleSuggestions = sortedSuggestions.filter(s => !dismissedIds.has(s.transactionId));
 
-  function acceptAll() {
-    const updated = new Map(decisions);
-    for (const s of suggestions) {
-      if (s.suggestedCategoryId !== null) {
-        updated.set(s.transactionId, s.suggestedCategoryId);
+  // Keyboard navigation
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
+
+      if (e.key === 'ArrowDown' || e.key === 'j') {
+        e.preventDefault();
+        setFocusedIndex(prev => Math.min(prev + 1, visibleSuggestions.length - 1));
+      } else if (e.key === 'ArrowUp' || e.key === 'k') {
+        e.preventDefault();
+        setFocusedIndex(prev => Math.max(prev - 1, 0));
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const item = visibleSuggestions[focusedIndex];
+        if (!item) return;
+        const catId = decisions.get(item.transactionId) ?? item.suggestedCategoryId;
+        if (catId !== null) {
+          confirmItem(item.transactionId, catId);
+        }
       }
     }
-    setDecisions(updated);
-    toast.success('Alle AI suggesties geaccepteerd');
-  }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [focusedIndex, visibleSuggestions, decisions]);
+
+  // Scroll focused card into view
+  useEffect(() => {
+    const item = visibleSuggestions[focusedIndex];
+    if (!item) return;
+    const el = document.getElementById(`review-card-${item.transactionId}`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [focusedIndex, visibleSuggestions]);
 
   function setDecision(txId: number, categoryId: number) {
     setDecisions(prev => {
@@ -126,6 +146,28 @@ export default function ReviewPage() {
       next.set(txId, categoryId);
       return next;
     });
+  }
+
+  function confirmItem(txId: number, categoryId: number) {
+    setDecision(txId, categoryId);
+    // Trigger slide-out animation, then remove from visible list
+    setDismissedIds(prev => new Set(prev).add(txId));
+    // Move focus to next item
+    setFocusedIndex(prev => Math.min(prev, visibleSuggestions.length - 2));
+  }
+
+  function acceptAll() {
+    const updated = new Map(decisions);
+    const dismissed = new Set(dismissedIds);
+    for (const s of suggestions) {
+      if (s.suggestedCategoryId !== null) {
+        updated.set(s.transactionId, s.suggestedCategoryId);
+        dismissed.add(s.transactionId);
+      }
+    }
+    setDecisions(updated);
+    setDismissedIds(dismissed);
+    toast.success('Alle AI suggesties geaccepteerd');
   }
 
   async function addCategory(name: string) {
@@ -187,10 +229,11 @@ export default function ReviewPage() {
 
   const categorizedCount = decisions.size;
   const totalCount = suggestions.length;
+  const allDismissed = suggestions.length > 0 && visibleSuggestions.length === 0;
 
   if (loading) {
     return (
-      <div className="p-6 pt-8">
+      <div className="p-6 pt-8 max-w-2xl mx-auto">
         <h1 className="text-lg font-semibold tracking-tight mb-1">AI Categorisatie</h1>
         <p className="text-[13px] text-muted-foreground animate-pulse">
           Claude is transacties aan het categoriseren...
@@ -201,7 +244,7 @@ export default function ReviewPage() {
 
   if (error) {
     return (
-      <div className="p-6 pt-8">
+      <div className="p-6 pt-8 max-w-2xl mx-auto">
         <h1 className="text-lg font-semibold tracking-tight mb-1">AI Categorisatie</h1>
         <p className="text-[13px] text-red-400">{error}</p>
       </div>
@@ -210,7 +253,7 @@ export default function ReviewPage() {
 
   if (suggestions.length === 0) {
     return (
-      <div className="p-6 pt-8">
+      <div className="p-6 pt-8 max-w-2xl mx-auto">
         <h1 className="text-lg font-semibold tracking-tight mb-1">AI Categorisatie</h1>
         <p className="text-[13px] text-muted-foreground">Geen ongecategoriseerde transacties gevonden.</p>
       </div>
@@ -218,12 +261,12 @@ export default function ReviewPage() {
   }
 
   return (
-    <div className="p-6 pt-8">
+    <div className="p-6 pt-8 max-w-2xl mx-auto">
       <div className="flex items-center justify-between mb-1">
         <h1 className="text-lg font-semibold tracking-tight">AI Categorisatie</h1>
         <div className="flex items-center gap-3">
           <span className="text-[13px] text-muted-foreground">
-            {categorizedCount} van {totalCount} gecategoriseerd
+            {categorizedCount}/{totalCount}
           </span>
           <Button
             variant="outline"
@@ -243,83 +286,107 @@ export default function ReviewPage() {
           </Button>
         </div>
       </div>
-      <p className="text-[13px] text-muted-foreground mb-6">
-        Controleer de AI suggesties en pas aan waar nodig. Gegroepeerd per categorie.
+      <p className="text-[13px] text-muted-foreground mb-2">
+        Controleer de AI suggesties en pas aan waar nodig.
+      </p>
+      <p className="text-[11px] text-muted-foreground/60 mb-6">
+        <kbd className="px-1 py-0.5 rounded bg-muted text-[10px]">↑↓</kbd> navigeer
+        {' '}<kbd className="px-1 py-0.5 rounded bg-muted text-[10px]">Enter</kbd> bevestig
       </p>
 
-      {grouped.map(([categoryName, items]) => {
-        const cat = categories.find(c => c.name === categoryName);
-        const isUncategorized = categoryName === 'Niet gecategoriseerd';
-
-        return (
-          <div key={categoryName} className="mb-6">
-            <div className="flex items-center gap-2 mb-2">
-              {cat?.color && (
-                <span
-                  className="w-2.5 h-2.5 rounded-full"
-                  style={{ backgroundColor: cat.color }}
-                />
-              )}
-              <h2 className={`text-[13px] font-medium ${isUncategorized ? 'text-amber-400' : ''}`}>
-                {categoryName}
-              </h2>
-              <span className="text-[11px] text-muted-foreground">({items.length})</span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-[13px]">
-                <tbody>
-                  {items.map(s => {
-                    const selectedCatId = decisions.get(s.transactionId);
-
-                    return (
-                      <tr
-                        key={s.transactionId}
-                        className={`border-b border-border/20 transition-colors ${
-                          isUncategorized && !selectedCatId ? 'bg-yellow-500/5' : 'hover:bg-accent/30'
-                        }`}
-                      >
-                        <td className="py-2 pr-4 tabular-nums text-muted-foreground whitespace-nowrap w-24">
-                          {s.date}
-                        </td>
-                        <td className="py-2 pr-4 max-w-xs truncate">{s.description}</td>
-                        <td className={`py-2 pr-4 text-right tabular-nums whitespace-nowrap w-28 ${
-                          s.amountCents >= 0 ? 'text-emerald-400' : ''
-                        }`}>
-                          {formatEuro(s.amountCents)}
-                        </td>
-                        <td className="py-2 w-48">
-                          <select
-                            className="text-[13px] border border-border/50 rounded-lg px-2 py-1 bg-card text-foreground w-full"
-                            value={selectedCatId ?? ''}
-                            onChange={async e => {
-                              if (e.target.value === '__new__') {
-                                const name = prompt('Naam nieuwe categorie:');
-                                if (!name?.trim()) return;
-                                const cat = await addCategory(name.trim());
-                                if (cat) setDecision(s.transactionId, cat.id);
-                                return;
-                              }
-                              const catId = parseInt(e.target.value, 10);
-                              if (catId) setDecision(s.transactionId, catId);
-                            }}
-                          >
-                            <option value="" disabled>Kies categorie...</option>
-                            {categories.map(c => (
-                              <option key={c.id} value={c.id}>{c.name}</option>
-                            ))}
-                            <option value="__new__">+ Nieuwe categorie...</option>
-                          </select>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+      {allDismissed ? (
+        <div className="flex flex-col items-center justify-center py-20 text-center">
+          <div className="w-16 h-16 rounded-full bg-emerald-400/10 flex items-center justify-center mb-4">
+            <svg className="w-8 h-8 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
           </div>
-        );
-      })}
+          <p className="text-lg font-medium mb-1">Alle transacties zijn gecategoriseerd!</p>
+          <p className="text-[13px] text-muted-foreground mb-6">Sla op om de categoriseringen toe te passen.</p>
+          <Button
+            size="sm"
+            className="rounded-lg text-[13px] h-8"
+            onClick={save}
+            disabled={saving}
+          >
+            {saving ? 'Opslaan...' : 'Opslaan'}
+          </Button>
+        </div>
+      ) : (
+        <div ref={containerRef} className="space-y-2">
+          {visibleSuggestions.map((s, i) => {
+            const catId = decisions.get(s.transactionId) ?? s.suggestedCategoryId;
+            const cat = catId ? categoryMap.get(catId) : null;
+            const isUncategorized = !catId;
+            const isFocused = i === focusedIndex;
+
+            return (
+              <Card
+                id={`review-card-${s.transactionId}`}
+                key={s.transactionId}
+                className={`p-4 transition-all duration-300 ${
+                  isUncategorized ? 'border-amber-400/30' : 'border-border/50'
+                } ${isFocused ? 'ring-1 ring-primary/50 bg-accent/20' : ''}`}
+                onClick={() => setFocusedIndex(i)}
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <p className="text-[11px] text-muted-foreground tabular-nums">{s.date}</p>
+                      {isUncategorized && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-400/10 text-amber-400">
+                          nieuw
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[13px] truncate">{s.description}</p>
+                  </div>
+                  <p className={`text-sm font-semibold tabular-nums shrink-0 ${
+                    s.amountCents >= 0 ? 'text-emerald-400' : ''
+                  }`}>
+                    {formatEuro(s.amountCents)}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between mt-3 gap-3">
+                  <select
+                    className="flex-1 text-[13px] border border-border/50 rounded-lg px-2 py-1.5 bg-card text-foreground"
+                    value={catId ?? ''}
+                    onChange={async e => {
+                      if (e.target.value === '__new__') {
+                        const name = prompt('Naam nieuwe categorie:');
+                        if (!name?.trim()) return;
+                        const newCat = await addCategory(name.trim());
+                        if (newCat) setDecision(s.transactionId, newCat.id);
+                        return;
+                      }
+                      const id = parseInt(e.target.value, 10);
+                      if (id) setDecision(s.transactionId, id);
+                    }}
+                  >
+                    <option value="" disabled>Kies categorie...</option>
+                    {categories.map(c => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                    <option value="__new__">+ Nieuwe categorie...</option>
+                  </select>
+
+                  {catId && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="rounded-lg text-[11px] h-7 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-400/10 shrink-0"
+                      onClick={() => confirmItem(s.transactionId, catId)}
+                    >
+                      Bevestig ↵
+                    </Button>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

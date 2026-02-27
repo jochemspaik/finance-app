@@ -11,8 +11,8 @@ function makeTx(overrides: Partial<NormalizedTransaction> = {}): NormalizedTrans
     description: 'Test Purchase',
     amountCents: -1000,
     currency: 'EUR',
-    sourceAccount: 'revolut-holdings',
-    dedupInput: `revolut:${Math.random()}`,
+    sourceAccount: 'bunq-prive',
+    dedupInput: `bunq:${Math.random()}`,
     rawData: '{}',
     ...overrides,
   };
@@ -27,7 +27,7 @@ describe('importTransactions', () => {
 
   it('imports new transactions and returns count', () => {
     const txs = [makeTx(), makeTx(), makeTx()];
-    const result = importTransactions(db, txs, 'test.csv', 'revolut', 'revolut-holdings');
+    const result = importTransactions(db, txs, 'test.csv', 'bunq', 'bunq-prive');
 
     expect(result.imported).toBe(3);
     expect(result.skipped).toBe(0);
@@ -38,13 +38,13 @@ describe('importTransactions', () => {
   });
 
   it('skips duplicates based on dedup_hash', () => {
-    const tx1 = makeTx({ dedupInput: 'revolut:same-id' });
-    const tx2 = makeTx({ dedupInput: 'revolut:same-id' });
+    const tx1 = makeTx({ dedupInput: 'bunq:same-id' });
+    const tx2 = makeTx({ dedupInput: 'bunq:same-id' });
 
-    const result1 = importTransactions(db, [tx1], 'file1.csv', 'revolut', 'revolut-holdings');
+    const result1 = importTransactions(db, [tx1], 'file1.csv', 'bunq', 'bunq-prive');
     expect(result1.imported).toBe(1);
 
-    const result2 = importTransactions(db, [tx2], 'file2.csv', 'revolut', 'revolut-holdings');
+    const result2 = importTransactions(db, [tx2], 'file2.csv', 'bunq', 'bunq-prive');
     expect(result2.imported).toBe(0);
     expect(result2.skipped).toBe(1);
 
@@ -54,12 +54,12 @@ describe('importTransactions', () => {
 
   it('handles re-import of same file (all skipped)', () => {
     const txs = [
-      makeTx({ dedupInput: 'revolut:a' }),
-      makeTx({ dedupInput: 'revolut:b' }),
+      makeTx({ dedupInput: 'bunq:a' }),
+      makeTx({ dedupInput: 'bunq:b' }),
     ];
 
-    importTransactions(db, txs, 'same.csv', 'revolut', 'revolut-holdings');
-    const result = importTransactions(db, txs, 'same.csv', 'revolut', 'revolut-holdings');
+    importTransactions(db, txs, 'same.csv', 'bunq', 'bunq-prive');
+    const result = importTransactions(db, txs, 'same.csv', 'bunq', 'bunq-prive');
 
     expect(result.imported).toBe(0);
     expect(result.skipped).toBe(2);
@@ -67,28 +67,28 @@ describe('importTransactions', () => {
 
   it('creates import record', () => {
     const txs = [makeTx(), makeTx()];
-    importTransactions(db, txs, 'myfile.csv', 'revolut', 'revolut-holdings');
+    importTransactions(db, txs, 'myfile.csv', 'bunq', 'bunq-prive');
 
     const imports = db.select().from(schema.imports).all();
     expect(imports).toHaveLength(1);
     expect(imports[0].filename).toBe('myfile.csv');
-    expect(imports[0].sourceFormat).toBe('revolut');
-    expect(imports[0].sourceAccount).toBe('revolut-holdings');
+    expect(imports[0].sourceFormat).toBe('bunq');
+    expect(imports[0].sourceAccount).toBe('bunq-prive');
     expect(imports[0].rowsImported).toBe(2);
     expect(imports[0].rowsSkipped).toBe(0);
   });
 
   it('links transactions to import record', () => {
     const txs = [makeTx()];
-    importTransactions(db, txs, 'linked.csv', 'revolut', 'revolut-holdings');
+    importTransactions(db, txs, 'linked.csv', 'bunq', 'bunq-prive');
 
     const rows = db.select().from(schema.transactions).all();
     expect(rows[0].importId).toBe(1);
   });
 
   it('stores correct dedup hash', () => {
-    const tx = makeTx({ dedupInput: 'revolut:known-id' });
-    importTransactions(db, [tx], 'test.csv', 'revolut', 'revolut-holdings');
+    const tx = makeTx({ dedupInput: 'bunq:known-id' });
+    importTransactions(db, [tx], 'test.csv', 'bunq', 'bunq-prive');
 
     const rows = db.select().from(schema.transactions).all();
     expect(rows[0].dedupHash).toBeTruthy();
@@ -98,7 +98,7 @@ describe('importTransactions', () => {
   it('stores raw data as JSON string', () => {
     const rawObj = { ID: 'abc', Amount: '-5.00' };
     const tx = makeTx({ rawData: JSON.stringify(rawObj) });
-    importTransactions(db, [tx], 'test.csv', 'revolut', 'revolut-holdings');
+    importTransactions(db, [tx], 'test.csv', 'bunq', 'bunq-prive');
 
     const rows = db.select().from(schema.transactions).all();
     expect(JSON.parse(rows[0].rawData!)).toEqual(rawObj);
