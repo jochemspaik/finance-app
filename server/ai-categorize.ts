@@ -252,6 +252,7 @@ export async function aiCategorizeUncategorized(db: Db): Promise<AiSuggestion[]>
       console.error(`AI categorization batch failed (offset ${i}):`, err);
       allSuggestions.push(...batch.map(tx => ({
         transactionId: tx.id,
+        date: tx.date,
         description: tx.description,
         amountCents: tx.amountCents,
         suggestedCategoryId: null,

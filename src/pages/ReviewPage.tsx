@@ -88,8 +88,6 @@ export default function ReviewPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const categoryMap = new Map(categories.map(c => [c.id, c]));
-
   // Sort: uncategorized first, then by date
   const sortedSuggestions = useCallback(() => {
     return [...suggestions].sort((a, b) => {
@@ -316,7 +314,7 @@ export default function ReviewPage() {
         <div ref={containerRef} className="space-y-2">
           {visibleSuggestions.map((s, i) => {
             const catId = decisions.get(s.transactionId) ?? s.suggestedCategoryId;
-            const cat = catId ? categoryMap.get(catId) : null;
+            
             const isUncategorized = !catId;
             const isFocused = i === focusedIndex;
 

@@ -23,8 +23,11 @@ export interface BunqPayment {
 }
 
 export class BunqApiError extends Error {
-  constructor(public statusCode: number, message: string) {
+  public statusCode: number;
+
+  constructor(statusCode: number, message: string) {
     super(message);
+    this.statusCode = statusCode;
     this.name = 'BunqApiError';
   }
 }
@@ -36,7 +39,7 @@ interface BunqAccount {
 
 // --- Config ---
 
-const CONTEXT_PATH = join(import.meta.dirname, '..', '.bunq-context.json');
+const CONTEXT_PATH = process.env.BUNQ_CONTEXT_PATH || join(new URL('.', import.meta.url).pathname, '..', '.bunq-context.json');
 const REQUEST_TIMEOUT_MS = 15_000;
 
 function getBaseUrl(): string {

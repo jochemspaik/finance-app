@@ -522,9 +522,9 @@ app.get('/api/sync/last', (_req, res) => {
 
 // Serve static files in production
 if (process.env.NODE_ENV === 'production') {
-  const distPath = path.resolve(import.meta.dirname, '../dist');
+  const distPath = path.resolve(new URL('.', import.meta.url).pathname, '../dist');
   app.use(express.static(distPath));
-  app.get('*', (_req, res) => {
+  app.get(/^\/(?!api\/).*$/, (_req, res) => {
     res.sendFile(path.join(distPath, 'index.html'));
   });
 }
