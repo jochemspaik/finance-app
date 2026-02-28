@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./data:/data
+    env_file:
+      - .env
+    environment:
+      - DB_PATH=/data/finance.db
+      - BUNQ_CONTEXT_PATH=/data/.bunq-context.json
+    restart: unless-stopped

@@ -104,7 +104,7 @@ export const DDL = `
     ON monthly_plans(month);
 `;
 
-const sqlite = new Database('finance.db');
+const sqlite = new Database(process.env.DB_PATH || 'finance.db');
 sqlite.pragma('journal_mode = WAL');
 sqlite.pragma('foreign_keys = ON');
 sqlite.exec(DDL);
