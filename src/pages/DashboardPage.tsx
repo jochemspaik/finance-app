@@ -6,7 +6,7 @@ import { MonthSelector } from '@/components/MonthSelector';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { BarChart, Bar, XAxis, YAxis, Cell, LineChart, Line, Area, Legend } from 'recharts';
-import { formatEuro, formatEuroCompact, formatMonth, formatMonthShort } from '@/lib/format';
+import { formatEuro, formatEuroCompact, formatMonth, formatMonthShort, extractCounterparty, formatDateShort } from '@/lib/format';
 
 interface CategoryBreakdown {
   categoryId: number | null;
@@ -43,6 +43,8 @@ const ACCOUNT_LABELS: Record<string, string> = {
 };
 
 export default function DashboardPage() {
+  useEffect(() => { document.title = 'Lumina — Analyse'; }, []);
+
   const [months, setMonths] = useState<string[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [accounts, setAccounts] = useState<string[]>([]);
@@ -150,7 +152,7 @@ export default function DashboardPage() {
     <div className="p-4 sm:p-6 pt-6 sm:pt-8">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">Dashboard</h1>
+          <h1 className="text-lg font-semibold tracking-tight">Analyse</h1>
           {selectedMonth && (
             <p className="text-[13px] text-muted-foreground capitalize">{formatMonth(selectedMonth)}</p>
           )}
@@ -277,8 +279,8 @@ export default function DashboardPage() {
                     {data.topExpenses.map(tx => (
                       <div key={tx.id} className="flex items-center justify-between">
                         <div className="min-w-0 flex-1">
-                          <p className="text-[13px] truncate">{tx.description}</p>
-                          <p className="text-[11px] text-muted-foreground">{tx.date}</p>
+                          <p className="text-[13px] truncate capitalize">{extractCounterparty(tx.description)}</p>
+                          <p className="text-[11px] text-muted-foreground">{formatDateShort(tx.date)}</p>
                         </div>
                         <p className="text-[13px] font-medium tabular-nums text-red-400 ml-4 shrink-0">
                           {formatEuro(tx.amountCents)}

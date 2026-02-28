@@ -91,6 +91,8 @@ function formToPayload(form: GoalForm) {
 const inputClass = 'text-[13px] border border-border/50 rounded-lg px-2.5 py-1.5 bg-card text-foreground w-full focus:outline-none focus:ring-1 focus:ring-ring';
 
 export default function GoalsPage() {
+  useEffect(() => { document.title = 'Lumina — Doelen'; }, []);
+
   const [goals, setGoals] = useState<Goal[]>([]);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -326,7 +328,7 @@ export default function GoalsPage() {
               </Button>
             </Card>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-3">
               {Object.entries(
                 goals.reduce<Record<string, Goal[]>>((acc, goal) => {
                   const type = goal.type;
@@ -336,7 +338,7 @@ export default function GoalsPage() {
                 }, {}),
               ).map(([type, typeGoals]) => (
                 <div key={type}>
-                  <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">
+                  <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
                     {TYPE_LABELS[type] ?? type}
                   </p>
                   <div className="border border-border/30 rounded-lg overflow-hidden">
@@ -369,7 +371,7 @@ export default function GoalsPage() {
                         <div className="shrink-0 text-right">
                           <p className="text-[13px] font-medium tabular-nums">
                             {formatEuro(goal.currentCents)}
-                            {goal.targetCents != null && (
+                            {goal.targetCents != null && goal.targetCents > 0 && (
                               <span className="text-muted-foreground"> / {formatEuro(goal.targetCents)}</span>
                             )}
                           </p>

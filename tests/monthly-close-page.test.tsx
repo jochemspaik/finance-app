@@ -162,7 +162,7 @@ describe('MonthlyClosePage', () => {
 
     // Budget input pre-populated with cockpit budget / 100
     const budgetInput = screen.getByLabelText('Variabel budget');
-    expect(budgetInput).toHaveValue(526); // 52600 / 100
+    expect(budgetInput).toHaveValue('526'); // 52600 / 100, text input with comma format
   });
 
   it('renders the notes textarea', async () => {

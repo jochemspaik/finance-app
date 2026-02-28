@@ -3,13 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import { formatEuro } from '@/lib/format';
+import { formatEuro, extractCounterparty } from '@/lib/format';
 
-/** Extract the counterparty name (before " - ") from a transaction description */
-export function extractCounterparty(description: string): string {
-  const i = description.indexOf(' - ');
-  return (i >= 0 ? description.slice(0, i) : description).trim().toLowerCase();
-}
+export { extractCounterparty } from '@/lib/format';
 
 interface AiSuggestion {
   transactionId: number;
@@ -37,6 +33,8 @@ export function _resetCache() {
 }
 
 export default function ReviewPage() {
+  useEffect(() => { document.title = 'Lumina — Categorisatie'; }, []);
+
   const navigate = useNavigate();
   const [suggestions, setSuggestions] = useState<AiSuggestion[]>(cachedSuggestions ?? []);
   const [decisions, setDecisions] = useState<Map<number, number>>(cachedDecisions ?? new Map());

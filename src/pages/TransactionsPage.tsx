@@ -24,6 +24,8 @@ function formatDayHeader(dateStr: string): string {
 
 
 export default function TransactionsPage() {
+  useEffect(() => { document.title = 'Lumina — Transacties'; }, []);
+
   const navigate = useNavigate();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -168,14 +170,10 @@ export default function TransactionsPage() {
           className="flex-1 text-[13px] border border-border/50 rounded-lg px-3 py-1.5 bg-card text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-ring"
         />
         {uncategorizedCount > 0 && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="rounded-lg text-[13px] h-7"
-            onClick={() => navigate('/review')}
-          >
-            {uncategorizedCount} ongecategoriseerd — Categoriseer met AI
-          </Button>
+          <>
+            <span className="text-[13px] text-amber-400">{uncategorizedCount} ongecategoriseerd</span>
+            <Link to="/review" className="text-[13px] text-muted-foreground underline underline-offset-2 hover:text-foreground transition-colors">Categoriseer met AI</Link>
+          </>
         )}
         <Button
           variant={showUncategorizedOnly ? 'default' : 'outline'}
@@ -226,9 +224,9 @@ export default function TransactionsPage() {
                       }`}
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="text-[13px] truncate max-w-[300px]">{tx.description}</p>
-                        <p className="text-[11px] text-muted-foreground">
-                          Bunq
+                        <p className="text-[13px] truncate" title={tx.description}>{tx.description}</p>
+                        <p className="text-[11px] text-muted-foreground capitalize">
+                          {tx.sourceAccount.replace(/-/g, ' ')}
                         </p>
                       </div>
                       <div className="shrink-0 min-w-[100px] flex justify-end">

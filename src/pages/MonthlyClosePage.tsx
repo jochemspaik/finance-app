@@ -8,6 +8,8 @@ import { formatEuro, formatMonth } from '@/lib/format';
 import type { CockpitData, Goal, MonthlyPlan } from '@/lib/types';
 
 export default function MonthlyClosePage() {
+  useEffect(() => { document.title = 'Lumina — Maandafsluiting'; }, []);
+
   const [months, setMonths] = useState<string[]>([]);
   const [selectedMonth, setSelectedMonth] = useState('');
   const [cockpitData, setCockpitData] = useState<CockpitData | null>(null);
@@ -64,7 +66,7 @@ export default function MonthlyClosePage() {
       })
       .then((d: CockpitData) => {
         setCockpitData(d);
-        setNextBudget(String(d.budget / 100));
+        setNextBudget(String(d.budget / 100).replace('.', ','));
       })
       .catch(() => setError('Cockpit data laden mislukt'));
 
@@ -94,7 +96,7 @@ export default function MonthlyClosePage() {
         body: JSON.stringify({
           month: selectedMonth,
           goalStandings,
-          nextMonthBudget: nextBudget ? Math.round(parseFloat(nextBudget) * 100) : undefined,
+          nextMonthBudget: nextBudget ? Math.round(parseFloat(nextBudget.replace(',', '.')) * 100) : undefined,
           notes: notes || undefined,
         }),
       });
@@ -219,8 +221,8 @@ export default function MonthlyClosePage() {
                     <span className="text-[13px] text-muted-foreground">€</span>
                     <input
                       id="next-budget"
-                      type="number"
-                      step="0.01"
+                      type="text"
+                      inputMode="decimal"
                       className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1.5 bg-card text-foreground tabular-nums w-28 text-right"
                       value={nextBudget}
                       onChange={e => setNextBudget(e.target.value)}

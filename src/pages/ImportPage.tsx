@@ -30,6 +30,8 @@ interface ImportRecord {
 }
 
 export default function ImportPage() {
+  useEffect(() => { document.title = 'Lumina — Import'; }, []);
+
   const fileRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);

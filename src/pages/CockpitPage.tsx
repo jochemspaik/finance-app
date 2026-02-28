@@ -3,9 +3,8 @@ import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { MonthWrapUpCard } from '@/components/MonthWrapUpCard';
-import { toast } from 'sonner';
 import { formatEuro, formatEuroCompact, formatMonth } from '@/lib/format';
-import type { Goal, CockpitData, Category } from '@/lib/types';
+import type { Goal, CockpitData } from '@/lib/types';
 
 function debtPayoffDate(currentCents: number, monthlyPaymentCents: number): string {
   if (!monthlyPaymentCents || monthlyPaymentCents <= 0) return 'onbekend';
@@ -44,12 +43,12 @@ function greeting(): string {
 }
 
 export default function CockpitPage() {
+  useEffect(() => { document.title = 'Lumina — Cockpit'; }, []);
+
   const [months, setMonths] = useState<string[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [data, setData] = useState<CockpitData | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [showCategories, setShowCategories] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [monthsLoaded, setMonthsLoaded] = useState(false);
 
@@ -80,10 +79,6 @@ export default function CockpitPage() {
       })
       .then(setGoals)
       .catch(() => {});
-    fetch('/api/categories')
-      .then(r => r.json())
-      .then(setCategories)
-      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -96,32 +91,6 @@ export default function CockpitPage() {
       .then(setData)
       .catch(() => setError('Cockpit data laden mislukt'));
   }, [selectedMonth]);
-
-  // Exclude special categories from the fixed/variable toggle list
-  const EXCLUDED_CATEGORIES = ['Transfer', 'Inkomen', 'Sparen/Beleggen'];
-  const toggleableCategories = categories
-    .filter(c => !EXCLUDED_CATEGORIES.includes(c.name))
-    .sort((a, b) => a.name.localeCompare(b.name));
-
-  async function toggleFixed(cat: Category) {
-    const newVal = cat.isFixed === 1 ? 0 : 1;
-    try {
-      const res = await fetch(`/api/categories/${cat.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isFixed: newVal }),
-      });
-      if (!res.ok) throw new Error(`${res.status}`);
-      setCategories(prev => prev.map(c => c.id === cat.id ? { ...c, isFixed: newVal } : c));
-      // Refresh cockpit data to recalculate
-      if (selectedMonth) {
-        const r = await fetch(`/api/cockpit?month=${selectedMonth}`);
-        if (r.ok) setData(await r.json());
-      }
-    } catch {
-      toast.error('Categorie bijwerken mislukt');
-    }
-  }
 
   return (
     <div className="p-4 sm:p-6 pt-6 sm:pt-8">
@@ -154,7 +123,7 @@ export default function CockpitPage() {
           <div className="lg:col-span-8 space-y-6">
             {/* Hero: Nog te besteden / Budget overschreden */}
             <Card className="p-6 border-border/50">
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
+              <p className={`mb-1 ${data.remaining < 0 ? 'text-sm font-semibold text-red-400' : 'text-[11px] uppercase tracking-wider text-muted-foreground'}`}>
                 {data.remaining < 0 ? 'Budget overschreden' : 'Nog te besteden'}
               </p>
               <p className={`text-3xl font-bold tabular-nums font-serif ${data.remaining < 0 ? 'text-red-400' : ''}`}>
@@ -203,43 +172,6 @@ export default function CockpitPage() {
                   {formatEuro(Math.abs(data.variableExpenses))}
                 </p>
               </div>
-            </div>
-
-            {/* Category toggle */}
-            <div>
-              <button
-                onClick={() => setShowCategories(!showCategories)}
-                className="text-[11px] text-muted-foreground hover:text-foreground transition-colors"
-              >
-                {showCategories ? 'Verberg' : 'Categorieën instellen'} {showCategories ? '▲' : '▼'}
-              </button>
-              {showCategories && (
-                <Card className="mt-2 p-4 border-border/50">
-                  <p className="text-[11px] text-muted-foreground mb-3">
-                    Markeer categorieën als vast of variabel. Vaste lasten worden apart berekend.
-                  </p>
-                  <div className="space-y-1.5">
-                    {toggleableCategories.map(cat => (
-                      <div key={cat.id} className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color || '#9ca3af' }} />
-                          <p className="text-[13px]">{cat.name}</p>
-                        </div>
-                        <button
-                          onClick={() => toggleFixed(cat)}
-                          className={`text-[11px] px-2 py-0.5 rounded-full transition-colors ${
-                            cat.isFixed === 1
-                              ? 'bg-blue-400/20 text-blue-400'
-                              : 'bg-muted text-muted-foreground hover:text-foreground'
-                          }`}
-                        >
-                          {cat.isFixed === 1 ? 'Vast' : 'Variabel'}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-              )}
             </div>
 
             {/* Uncategorized warning — hidden in last 3 days when MonthWrapUpCard covers it */}
