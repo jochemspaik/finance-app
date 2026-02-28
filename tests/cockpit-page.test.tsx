@@ -418,11 +418,27 @@ describe('CockpitPage', () => {
   });
 
   describe('uncategorized warning', () => {
-    it('shows uncategorized count when > 0', async () => {
+    it('shows uncategorized warning outside last 3 days', async () => {
+      // Feb 10 → not last 3 days → shows inline warning
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(new Date(2026, 1, 10, 14, 0));
       renderCockpitPage();
       await waitFor(() => {
         expect(screen.getByText(/3 ongecategoriseerd/i)).toBeInTheDocument();
       });
+      vi.useRealTimers();
+    });
+
+    it('hides uncategorized warning in last 3 days (sidebar covers it)', async () => {
+      // Feb 27 → last 3 days → sidebar MonthWrapUpCard shows the prompt instead
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(new Date(2026, 1, 27, 14, 0));
+      renderCockpitPage();
+      await waitFor(() => {
+        expect(screen.getByText(/nog te besteden/i)).toBeInTheDocument();
+      });
+      expect(screen.queryByText(/ongecategoriseerd/i)).not.toBeInTheDocument();
+      vi.useRealTimers();
     });
 
     it('hides uncategorized warning when count is 0', async () => {
