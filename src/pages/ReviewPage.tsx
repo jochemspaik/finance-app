@@ -40,7 +40,6 @@ export default function ReviewPage() {
   const [decisions, setDecisions] = useState<Map<number, number>>(cachedDecisions ?? new Map());
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(!cachedSuggestions);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [focusedIndex, setFocusedIndex] = useState(0);
   const [dismissedIds, setDismissedIds] = useState<Set<number>>(new Set());
@@ -163,8 +162,19 @@ export default function ReviewPage() {
     // Move focus to next item
     setFocusedIndex(prev => Math.min(prev, visibleSuggestions.length - 2));
 
-    // Find similar visible transactions by counterparty
+    // Save immediately to server
     const confirmed = suggestions.find(s => s.transactionId === txId);
+    fetch(`/api/transactions/${txId}/category`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        categoryId,
+        rulePattern: confirmed?.description?.toLowerCase() ?? '',
+        description: confirmed?.description ?? '',
+      }),
+    }).catch(() => toast.error('Opslaan mislukt'));
+
+    // Find similar visible transactions by counterparty
     if (!confirmed) return;
 
     const counterparty = extractCounterparty(confirmed.description);
@@ -182,10 +192,17 @@ export default function ReviewPage() {
       action: {
         label: `Allemaal ${categoryName}`,
         onClick: () => {
+          const similarIds = similar.map(s => s.transactionId);
           for (const s of similar) {
             setDecision(s.transactionId, categoryId);
             setDismissedIds(prev => new Set(prev).add(s.transactionId));
           }
+          // Bulk save to server
+          fetch('/api/transactions/bulk-categorize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ transactionIds: similarIds, categoryId }),
+          }).catch(() => toast.error('Bulk opslaan mislukt'));
           toast.success(`${similar.length} transacties als ${categoryName} bevestigd`);
         },
       },
@@ -199,15 +216,36 @@ export default function ReviewPage() {
   function acceptAll() {
     const updated = new Map(decisions);
     const dismissed = new Set(dismissedIds);
+    const toSave: { transactionId: number; categoryId: number }[] = [];
     for (const s of suggestions) {
       if (s.suggestedCategoryId !== null) {
         updated.set(s.transactionId, s.suggestedCategoryId);
         dismissed.add(s.transactionId);
+        toSave.push({ transactionId: s.transactionId, categoryId: s.suggestedCategoryId });
       }
     }
     setDecisions(updated);
     setDismissedIds(dismissed);
-    toast.success('Alle AI suggesties geaccepteerd');
+
+    // Save all to server immediately
+    if (toSave.length > 0) {
+      fetch('/api/categorize/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          decisions: toSave.map(d => {
+            const sug = suggestions.find(s => s.transactionId === d.transactionId);
+            return { ...d, description: sug?.description ?? '' };
+          }),
+        }),
+      })
+        .then(r => {
+          if (!r.ok) throw new Error(`${r.status}`);
+          return r.json();
+        })
+        .then(({ applied }) => toast.success(`${applied} transacties gecategoriseerd`))
+        .catch(() => toast.error('Opslaan mislukt'));
+    }
   }
 
   async function addCategory(name: string) {
@@ -227,44 +265,12 @@ export default function ReviewPage() {
     return cat;
   }
 
-  async function save() {
-    const toApply = Array.from(decisions.entries()).map(([transactionId, categoryId]) => {
-      const suggestion = suggestions.find(s => s.transactionId === transactionId);
-      return {
-        transactionId,
-        categoryId,
-        description: suggestion?.description ?? '',
-      };
-    });
-
-    if (toApply.length === 0) {
-      toast.error('Geen categoriseringen om op te slaan');
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const res = await fetch('/api/categorize/apply', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decisions: toApply }),
-      });
-
-      if (!res.ok) throw new Error(`${res.status}`);
-
-      const { applied } = await res.json();
-      toast.success(`${applied} transacties gecategoriseerd`);
-
-      // Clear cache after successful save
-      cachedSuggestions = null;
-      cachedDecisions = null;
-
-      navigate('/transactions');
-    } catch {
-      toast.error('Opslaan mislukt');
-    } finally {
-      setSaving(false);
-    }
+  function save() {
+    // All confirmations are already saved to the server individually.
+    // This just clears cache and navigates away.
+    cachedSuggestions = null;
+    cachedDecisions = null;
+    navigate('/transactions');
   }
 
   const categorizedCount = decisions.size;
@@ -320,9 +326,9 @@ export default function ReviewPage() {
             size="sm"
             className="rounded-lg text-[13px] h-7"
             onClick={save}
-            disabled={saving || categorizedCount === 0}
+            disabled={categorizedCount === 0}
           >
-            {saving ? 'Opslaan...' : 'Opslaan'}
+            Klaar
           </Button>
         </div>
       </div>
@@ -342,14 +348,13 @@ export default function ReviewPage() {
             </svg>
           </div>
           <p className="text-lg font-medium mb-1">Alle transacties zijn gecategoriseerd!</p>
-          <p className="text-[13px] text-muted-foreground mb-6">Sla op om de categoriseringen toe te passen.</p>
+          <p className="text-[13px] text-muted-foreground mb-6">Alle wijzigingen zijn opgeslagen.</p>
           <Button
             size="sm"
             className="rounded-lg text-[13px] h-8"
             onClick={save}
-            disabled={saving}
           >
-            {saving ? 'Opslaan...' : 'Opslaan'}
+            Klaar
           </Button>
         </div>
       ) : (

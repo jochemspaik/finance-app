@@ -26,7 +26,7 @@ function NavBar() {
         <NavLink to="/transactions" className={linkClass}>Transacties</NavLink>
         <NavLink to="/goals" className={linkClass}>Doelen</NavLink>
         <Button asChild variant="secondary" size="sm" className="ml-auto">
-          <Link to="/import">Data updaten</Link>
+          <Link to="/import">Bunq syncen</Link>
         </Button>
       </div>
     </nav>
