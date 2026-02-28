@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { MonthWrapUpCard } from '@/components/MonthWrapUpCard';
@@ -44,7 +44,6 @@ function greeting(): string {
 }
 
 export default function CockpitPage() {
-  const navigate = useNavigate();
   const [months, setMonths] = useState<string[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [data, setData] = useState<CockpitData | null>(null);
@@ -282,7 +281,6 @@ export default function CockpitPage() {
             <MonthWrapUpCard
               month={selectedMonth}
               uncategorizedCount={data.uncategorizedCount}
-              onClose={() => navigate('/close')}
             />
           </div>
         </div>

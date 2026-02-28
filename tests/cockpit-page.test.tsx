@@ -399,7 +399,8 @@ describe('CockpitPage', () => {
       renderCockpitPage();
       await waitFor(() => {
         expect(screen.getByText(/alles is gecategoriseerd/i)).toBeInTheDocument();
-        expect(screen.getByText(/maand afsluiten/i)).toBeInTheDocument();
+        const link = screen.getByRole('link', { name: /maand afsluiten/i });
+        expect(link).toHaveAttribute('href', '/close');
       });
       vi.useRealTimers();
     });

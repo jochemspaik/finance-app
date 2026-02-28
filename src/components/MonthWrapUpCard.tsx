@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 interface MonthWrapUpCardProps {
   month: string;
   uncategorizedCount: number;
-  onClose: () => void;
 }
 
 function isLastThreeDays(): boolean {
@@ -20,7 +19,7 @@ function formatMonthName(month: string): string {
   return date.toLocaleDateString('nl-NL', { month: 'long' });
 }
 
-export function MonthWrapUpCard({ month, uncategorizedCount, onClose }: MonthWrapUpCardProps) {
+export function MonthWrapUpCard({ month, uncategorizedCount }: MonthWrapUpCardProps) {
   if (!isLastThreeDays()) {
     // Outside last 3 days: minimal link style
     return (
@@ -57,8 +56,8 @@ export function MonthWrapUpCard({ month, uncategorizedCount, onClose }: MonthWra
       <p className="text-[13px] font-medium mb-1">
         Alles is gecategoriseerd. Sluit {monthName} af en begin met een schone lei.
       </p>
-      <Button size="sm" className="rounded-lg text-[13px] h-7 mt-3" onClick={onClose}>
-        Maand afsluiten
+      <Button asChild size="sm" className="rounded-lg text-[13px] h-7 mt-3">
+        <Link to="/close">Maand afsluiten</Link>
       </Button>
     </Card>
   );
