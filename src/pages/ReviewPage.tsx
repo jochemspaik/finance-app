@@ -5,6 +5,12 @@ import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { formatEuro } from '@/lib/format';
 
+/** Extract the counterparty name (before " - ") from a transaction description */
+export function extractCounterparty(description: string): string {
+  const i = description.indexOf(' - ');
+  return (i >= 0 ? description.slice(0, i) : description).trim().toLowerCase();
+}
+
 interface AiSuggestion {
   transactionId: number;
   date: string;
@@ -23,6 +29,12 @@ interface Category {
 // Cache suggestions in memory so navigating away doesn't lose state
 let cachedSuggestions: AiSuggestion[] | null = null;
 let cachedDecisions: Map<number, number> | null = null;
+
+/** @internal test-only: reset module-level cache between tests */
+export function _resetCache() {
+  cachedSuggestions = null;
+  cachedDecisions = null;
+}
 
 export default function ReviewPage() {
   const navigate = useNavigate();
@@ -152,6 +164,38 @@ export default function ReviewPage() {
     setDismissedIds(prev => new Set(prev).add(txId));
     // Move focus to next item
     setFocusedIndex(prev => Math.min(prev, visibleSuggestions.length - 2));
+
+    // Find similar visible transactions by counterparty
+    const confirmed = suggestions.find(s => s.transactionId === txId);
+    if (!confirmed) return;
+
+    const counterparty = extractCounterparty(confirmed.description);
+    if (counterparty.length < 3) return;
+
+    const similar = visibleSuggestions.filter(s =>
+      s.transactionId !== txId && extractCounterparty(s.description) === counterparty
+    );
+    if (similar.length < 2) return;
+
+    const categoryName = categories.find(c => c.id === categoryId)?.name ?? '?';
+
+    toast(`${similar.length} andere ${counterparty.toUpperCase()} transacties gevonden`, {
+      duration: 6000,
+      action: {
+        label: `Allemaal ${categoryName}`,
+        onClick: () => {
+          for (const s of similar) {
+            setDecision(s.transactionId, categoryId);
+            setDismissedIds(prev => new Set(prev).add(s.transactionId));
+          }
+          toast.success(`${similar.length} transacties als ${categoryName} bevestigd`);
+        },
+      },
+      cancel: {
+        label: 'Overslaan',
+        onClick: () => {},
+      },
+    });
   }
 
   function acceptAll() {
