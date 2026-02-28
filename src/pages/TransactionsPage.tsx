@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { MonthSelector } from '@/components/MonthSelector';
@@ -26,7 +26,6 @@ function formatDayHeader(dateStr: string): string {
 export default function TransactionsPage() {
   useEffect(() => { document.title = 'Lumina — Transacties'; }, []);
 
-  const navigate = useNavigate();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [showUncategorizedOnly, setShowUncategorizedOnly] = useState(false);
