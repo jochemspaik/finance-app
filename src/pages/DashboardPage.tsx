@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 
 import { MonthSelector } from '@/components/MonthSelector';
+import { PageLayout } from '@/components/PageLayout';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { BarChart, Bar, XAxis, YAxis, Cell, LineChart, Line, Area, Legend } from 'recharts';
@@ -149,35 +150,29 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 pt-6 sm:pt-8">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight">Analyse</h1>
-          {selectedMonth && (
-            <p className="text-[13px] text-muted-foreground capitalize">{formatMonth(selectedMonth)}</p>
+    <PageLayout
+      title="Analyse"
+      subtitle={selectedMonth ? formatMonth(selectedMonth) : undefined}
+      actions={months.length > 0 ? (
+        <div className="flex items-center gap-3">
+          {accounts.length > 1 && (
+            <select
+              className="input-base py-1"
+              value={selectedAccount}
+              onChange={e => setSelectedAccount(e.target.value)}
+            >
+              <option value="">Alle rekeningen</option>
+              {accounts.map(a => (
+                <option key={a} value={a}>{ACCOUNT_LABELS[a] ?? a}</option>
+              ))}
+            </select>
           )}
+          <MonthSelector months={months} selectedMonth={selectedMonth} onSelect={setSelectedMonth} />
         </div>
-        {months.length > 0 && (
-          <div className="flex items-center gap-3">
-            {accounts.length > 1 && (
-              <select
-                className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1 bg-card text-foreground"
-                value={selectedAccount}
-                onChange={e => setSelectedAccount(e.target.value)}
-              >
-                <option value="">Alle rekeningen</option>
-                {accounts.map(a => (
-                  <option key={a} value={a}>{ACCOUNT_LABELS[a] ?? a}</option>
-                ))}
-              </select>
-            )}
-            <MonthSelector months={months} selectedMonth={selectedMonth} onSelect={setSelectedMonth} />
-          </div>
-        )}
-      </div>
-
+      ) : undefined}
+    >
       {error ? (
-        <p className="text-[13px] text-red-400">{error}</p>
+        <p className="text-[13px] text-negative">{error}</p>
       ) : !data ? (
         <p className="text-[13px] text-muted-foreground">
           {months.length === 0 ? 'Geen data. Importeer eerst transacties.' : 'Laden...'}
@@ -185,9 +180,9 @@ export default function DashboardPage() {
       ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
-            <Card className="p-4 border-border/50">
+            <Card className="p-4">
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Uitgaven</p>
-              <p className="text-lg font-semibold tabular-nums text-red-400">
+              <p className="text-lg font-semibold tabular-nums text-negative">
                 {formatEuro(data.totalExpenses)}
               </p>
               {(() => {
@@ -195,31 +190,31 @@ export default function DashboardPage() {
                 if (!d) return null;
                 // For expenses: increase is bad (red), decrease is good (green)
                 const isUp = d.startsWith('+');
-                return <p className={`text-[11px] tabular-nums mt-0.5 ${isUp ? 'text-red-400/70' : 'text-emerald-400/70'}`}>{d} vs vorige maand</p>;
+                return <p className={`text-[11px] tabular-nums mt-0.5 ${isUp ? 'text-negative/70' : 'text-positive/70'}`}>{d} vs vorige maand</p>;
               })()}
             </Card>
-            <Card className="p-4 border-border/50">
+            <Card className="p-4">
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Inkomen</p>
-              <p className="text-lg font-semibold tabular-nums text-emerald-400">
+              <p className="text-lg font-semibold tabular-nums text-positive">
                 {formatEuro(data.totalIncome)}
               </p>
               {(() => {
                 const d = deltaLabel(data.totalIncome, prevData?.totalIncome);
                 if (!d) return null;
                 const isUp = d.startsWith('+');
-                return <p className={`text-[11px] tabular-nums mt-0.5 ${isUp ? 'text-emerald-400/70' : 'text-red-400/70'}`}>{d} vs vorige maand</p>;
+                return <p className={`text-[11px] tabular-nums mt-0.5 ${isUp ? 'text-positive/70' : 'text-negative/70'}`}>{d} vs vorige maand</p>;
               })()}
             </Card>
-            <Card className="p-4 border-border/50">
+            <Card className="p-4">
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Netto</p>
-              <p className={`text-lg font-semibold tabular-nums ${data.net >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+              <p className={`text-lg font-semibold tabular-nums ${data.net >= 0 ? 'text-positive' : 'text-negative'}`}>
                 {formatEuro(data.net)}
               </p>
               {(() => {
                 const d = deltaLabel(data.net, prevData?.net);
                 if (!d) return null;
                 const isUp = d.startsWith('+');
-                return <p className={`text-[11px] tabular-nums mt-0.5 ${isUp ? 'text-emerald-400/70' : 'text-red-400/70'}`}>{d} vs vorige maand</p>;
+                return <p className={`text-[11px] tabular-nums mt-0.5 ${isUp ? 'text-positive/70' : 'text-negative/70'}`}>{d} vs vorige maand</p>;
               })()}
             </Card>
           </div>
@@ -232,7 +227,7 @@ export default function DashboardPage() {
 
             <TabsContent value="overview" className="space-y-6 mt-4">
               {chartData.length > 0 && (
-                <Card className="p-5 border-border/50">
+                <Card className="p-5">
                   <h2 className="text-[13px] font-medium text-muted-foreground mb-4">Uitgaven per categorie</h2>
                   <ChartContainer config={chartConfig} className="h-[400px] w-full">
                     <BarChart
@@ -273,7 +268,7 @@ export default function DashboardPage() {
               )}
 
               {data.topExpenses.length > 0 && (
-                <Card className="p-5 border-border/50">
+                <Card className="p-5">
                   <h2 className="text-[13px] font-medium text-muted-foreground mb-3">Top 5 uitgaven</h2>
                   <div className="space-y-2">
                     {data.topExpenses.map(tx => (
@@ -282,7 +277,7 @@ export default function DashboardPage() {
                           <p className="text-[13px] truncate capitalize">{extractCounterparty(tx.description)}</p>
                           <p className="text-[11px] text-muted-foreground">{formatDateShort(tx.date)}</p>
                         </div>
-                        <p className="text-[13px] font-medium tabular-nums text-red-400 ml-4 shrink-0">
+                        <p className="text-[13px] font-medium tabular-nums text-negative ml-4 shrink-0">
                           {formatEuro(tx.amountCents)}
                         </p>
                       </div>
@@ -291,32 +286,12 @@ export default function DashboardPage() {
                 </Card>
               )}
 
-              {data.uncategorizedCount > 0 && (
-                <Card className="p-5 border-border/50 border-amber-400/30">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-[13px] font-medium text-amber-400">
-                        {data.uncategorizedCount} ongecategoriseerde transactie{data.uncategorizedCount !== 1 ? 's' : ''}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">
-                        Categoriseer ze voor een beter overzicht
-                      </p>
-                    </div>
-                    <Link
-                      to="/review"
-                      className="text-[13px] text-amber-400 hover:text-amber-300 font-medium"
-                    >
-                      Categoriseer met AI
-                    </Link>
-                  </div>
-                </Card>
-              )}
             </TabsContent>
 
             <TabsContent value="trends" className="space-y-6 mt-4">
               {trendChartData.length > 0 ? (
                 <>
-                  <Card className="p-5 border-border/50">
+                  <Card className="p-5">
                     <h2 className="text-[13px] font-medium text-muted-foreground mb-4">Inkomen vs uitgaven</h2>
                     <ChartContainer config={trendBarConfig} className="h-[300px] w-full">
                       <BarChart
@@ -351,7 +326,7 @@ export default function DashboardPage() {
                     </ChartContainer>
                   </Card>
 
-                  <Card className="p-5 border-border/50">
+                  <Card className="p-5">
                     <h2 className="text-[13px] font-medium text-muted-foreground mb-4">Netto per maand</h2>
                     <ChartContainer config={trendLineConfig} className="h-[250px] w-full">
                       <LineChart
@@ -407,6 +382,6 @@ export default function DashboardPage() {
           </Tabs>
         </>
       )}
-    </div>
+    </PageLayout>
   );
 }

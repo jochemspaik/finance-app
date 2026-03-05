@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { PageLayout } from '@/components/PageLayout';
 import { formatEuro, extractCounterparty } from '@/lib/format';
 
 export { extractCounterparty } from '@/lib/format';
+
 
 interface AiSuggestion {
   transactionId: number;
@@ -279,62 +281,56 @@ export default function ReviewPage() {
 
   if (loading) {
     return (
-      <div className="p-6 pt-8 max-w-2xl mx-auto">
-        <h1 className="text-lg font-semibold tracking-tight mb-1">AI Categorisatie</h1>
-        <p className="text-[13px] text-muted-foreground animate-pulse">
+      <PageLayout title="AI Categorisatie" maxWidth="max-w-2xl mx-auto">
+        <p className="text-sm text-muted-foreground animate-pulse">
           Claude is transacties aan het categoriseren...
         </p>
-      </div>
+      </PageLayout>
     );
   }
 
   if (error) {
     return (
-      <div className="p-6 pt-8 max-w-2xl mx-auto">
-        <h1 className="text-lg font-semibold tracking-tight mb-1">AI Categorisatie</h1>
-        <p className="text-[13px] text-red-400">{error}</p>
-      </div>
+      <PageLayout title="AI Categorisatie" maxWidth="max-w-2xl mx-auto">
+        <p className="text-sm text-red-400">{error}</p>
+      </PageLayout>
     );
   }
 
   if (suggestions.length === 0) {
     return (
-      <div className="p-6 pt-8 max-w-2xl mx-auto">
-        <h1 className="text-lg font-semibold tracking-tight mb-1">AI Categorisatie</h1>
-        <p className="text-[13px] text-muted-foreground">Geen ongecategoriseerde transacties gevonden.</p>
-      </div>
+      <PageLayout title="AI Categorisatie" maxWidth="max-w-2xl mx-auto">
+        <p className="text-sm text-muted-foreground">Geen ongecategoriseerde transacties gevonden.</p>
+      </PageLayout>
     );
   }
 
   return (
-    <div className="p-6 pt-8 max-w-2xl mx-auto">
-      <div className="flex items-center justify-between mb-1">
-        <h1 className="text-lg font-semibold tracking-tight">AI Categorisatie</h1>
+    <PageLayout
+      title="AI Categorisatie"
+      maxWidth="max-w-2xl mx-auto"
+      actions={
         <div className="flex items-center gap-3">
-          <span className="text-[13px] text-muted-foreground">
+          <span className="text-sm text-muted-foreground">
             {categorizedCount}/{totalCount}
           </span>
           <Button
             variant="outline"
             size="sm"
-            className="rounded-lg text-[13px] h-7"
             onClick={acceptAll}
           >
             Alles akkoord
           </Button>
           <Button
             size="sm"
-            className="rounded-lg text-[13px] h-7"
             onClick={save}
             disabled={categorizedCount === 0}
           >
             Klaar
           </Button>
         </div>
-      </div>
-      <p className="text-[13px] text-muted-foreground mb-2">
-        Controleer de AI suggesties en pas aan waar nodig.
-      </p>
+      }
+    >
       <p className="text-[11px] text-muted-foreground/60 mb-6">
         <kbd className="px-1 py-0.5 rounded bg-muted text-[10px]">↑↓</kbd> navigeer
         {' '}<kbd className="px-1 py-0.5 rounded bg-muted text-[10px]">Enter</kbd> bevestig
@@ -342,8 +338,8 @@ export default function ReviewPage() {
 
       {allDismissed ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="w-16 h-16 rounded-full bg-emerald-400/10 flex items-center justify-center mb-4">
-            <svg className="w-8 h-8 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <div className="w-16 h-16 rounded-full bg-positive/10 flex items-center justify-center mb-4">
+            <svg className="w-8 h-8 text-positive" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
             </svg>
           </div>
@@ -351,7 +347,6 @@ export default function ReviewPage() {
           <p className="text-[13px] text-muted-foreground mb-6">Alle wijzigingen zijn opgeslagen.</p>
           <Button
             size="sm"
-            className="rounded-lg text-[13px] h-8"
             onClick={save}
           >
             Klaar
@@ -370,7 +365,7 @@ export default function ReviewPage() {
                 id={`review-card-${s.transactionId}`}
                 key={s.transactionId}
                 className={`p-4 transition-all duration-300 ${
-                  isUncategorized ? 'border-amber-400/30' : 'border-border/50'
+                  isUncategorized ? 'border-warning/30' : ''
                 } ${isFocused ? 'ring-1 ring-primary/50 bg-accent/20' : ''}`}
                 onClick={() => setFocusedIndex(i)}
               >
@@ -379,7 +374,7 @@ export default function ReviewPage() {
                     <div className="flex items-center gap-2 mb-1">
                       <p className="text-[11px] text-muted-foreground tabular-nums">{s.date}</p>
                       {isUncategorized && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-400/10 text-amber-400">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-warning/10 text-warning">
                           nieuw
                         </span>
                       )}
@@ -387,7 +382,7 @@ export default function ReviewPage() {
                     <p className="text-[13px] truncate">{s.description}</p>
                   </div>
                   <p className={`text-sm font-semibold tabular-nums shrink-0 ${
-                    s.amountCents >= 0 ? 'text-emerald-400' : ''
+                    s.amountCents >= 0 ? 'text-positive' : ''
                   }`}>
                     {formatEuro(s.amountCents)}
                   </p>
@@ -395,7 +390,7 @@ export default function ReviewPage() {
 
                 <div className="flex items-center justify-between mt-3 gap-3">
                   <select
-                    className="flex-1 text-[13px] border border-border/50 rounded-lg px-2 py-1.5 bg-card text-foreground"
+                    className="flex-1 input-base px-2"
                     value={catId ?? ''}
                     onChange={async e => {
                       if (e.target.value === '__new__') {
@@ -420,7 +415,7 @@ export default function ReviewPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="rounded-lg text-[11px] h-7 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-400/10 shrink-0"
+                      className="text-[11px] text-positive hover:text-positive/80 hover:bg-positive/10 shrink-0"
                       onClick={() => confirmItem(s.transactionId, catId)}
                     >
                       Bevestig ↵
@@ -432,6 +427,6 @@ export default function ReviewPage() {
           })}
         </div>
       )}
-    </div>
+    </PageLayout>
   );
 }

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
+import { PageLayout } from '@/components/PageLayout';
 import { parseCSV } from '@/lib/parsers';
 
 interface ImportResult {
@@ -190,13 +191,12 @@ export default function ImportPage() {
   const totalImported = results.reduce((sum, r) => sum + (r.imported ?? 0), 0);
 
   return (
-    <div className="p-6 pt-8">
-      <h1 className="text-lg font-semibold tracking-tight mb-1">Import</h1>
-      <p className="text-[13px] text-muted-foreground mb-6">
-        Exporteer je transacties vanuit de Bunq app als CSV. Duplicaten worden automatisch overgeslagen.
+    <PageLayout title="Import">
+      <p className="text-sm text-muted-foreground -mt-4 mb-6">
+        Importeer CSV — duplicaten worden overgeslagen.
       </p>
 
-      <Card className="p-5 max-w-md border-border/50 mb-6">
+      <Card className="p-5 max-w-md mb-6">
         <div className="flex items-center justify-between mb-3">
           <div>
             <p className="text-[13px] font-medium">Bunq Live Sync</p>
@@ -219,7 +219,7 @@ export default function ImportPage() {
         </Button>
       </Card>
 
-      <Card className="p-5 max-w-md border-border/50">
+      <Card className="p-5 max-w-md">
         <p className="text-[11px] text-muted-foreground mb-3">Of importeer handmatig via CSV</p>
         <div
           data-testid="drop-zone"
@@ -263,7 +263,7 @@ export default function ImportPage() {
               <div key={r.filename} className="flex items-start gap-2 text-[13px]">
                 {r.status === 'success' ? (
                   <>
-                    <span className="text-emerald-400 shrink-0">&#10003;</span>
+                    <span className="text-positive shrink-0">&#10003;</span>
                     <div>
                       <span className="text-foreground">{r.filename}</span>
                       <span className="text-muted-foreground ml-2">
@@ -274,10 +274,10 @@ export default function ImportPage() {
                   </>
                 ) : (
                   <>
-                    <span className="text-red-400 shrink-0">&#10007;</span>
+                    <span className="text-negative shrink-0">&#10007;</span>
                     <div>
                       <span className="text-foreground">{r.filename}</span>
-                      <span className="text-red-400 ml-2">{r.error}</span>
+                      <span className="text-negative ml-2">{r.error}</span>
                     </div>
                   </>
                 )}
@@ -329,6 +329,6 @@ export default function ImportPage() {
           </div>
         </div>
       )}
-    </div>
+    </PageLayout>
   );
 }

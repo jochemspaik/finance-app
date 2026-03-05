@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { MonthSelector } from '@/components/MonthSelector';
+import { PageLayout } from '@/components/PageLayout';
 import { toast } from 'sonner';
 import { formatEuro, formatMonth } from '@/lib/format';
 import type { CockpitData, Goal, MonthlyPlan } from '@/lib/types';
@@ -117,16 +118,11 @@ export default function MonthlyClosePage() {
   const loaded = cockpitData && goalsLoaded;
 
   return (
-    <div className="p-6 pt-8">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight">Maandafsluiting</h1>
-          {selectedMonth && (
-            <p className="text-[13px] text-muted-foreground capitalize">{formatMonth(selectedMonth)}</p>
-          )}
-        </div>
-        <MonthSelector months={months} selectedMonth={selectedMonth} onSelect={setSelectedMonth} />
-      </div>
+    <PageLayout
+      title="Maandafsluiting"
+      subtitle={selectedMonth ? formatMonth(selectedMonth) : undefined}
+      actions={<MonthSelector months={months} selectedMonth={selectedMonth} onSelect={setSelectedMonth} />}
+    >
 
       {error ? (
         <p className="text-[13px] text-red-400">{error}</p>
@@ -134,7 +130,7 @@ export default function MonthlyClosePage() {
         <p className="text-[13px] text-muted-foreground">Laden...</p>
       ) : closed ? (
         <div className="space-y-4">
-          <Card className="border-border/50">
+          <Card>
             <div className="px-6 py-4">
               <p className="text-[13px]">
                 Maand afgesloten! Snapshots opgeslagen voor {goals.length} doelen.
@@ -154,9 +150,9 @@ export default function MonthlyClosePage() {
           )}
 
           {/* Samenvatting */}
-          <Card className="border-border/50">
+          <Card>
             <div className="px-6 py-4 space-y-2">
-              <h2 className="text-[13px] font-semibold">Samenvatting</h2>
+              <h2 className="text-sm font-semibold">Samenvatting</h2>
               <div className="space-y-1 text-[13px]">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Inkomen</span>
@@ -181,9 +177,9 @@ export default function MonthlyClosePage() {
           </Card>
 
           {/* Standen bijwerken */}
-          <Card className="border-border/50">
+          <Card>
             <div className="px-6 py-4 space-y-3">
-              <h2 className="text-[13px] font-semibold">Standen bijwerken</h2>
+              <h2 className="text-sm font-semibold">Standen bijwerken</h2>
               <div className="space-y-2">
                 {goals.map(goal => (
                   <div key={goal.id} className="flex items-center gap-3">
@@ -194,7 +190,7 @@ export default function MonthlyClosePage() {
                       <input
                         type="number"
                         step="0.01"
-                        className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1.5 bg-card text-foreground tabular-nums w-28 text-right"
+                        className="input-base tabular-nums w-28 text-right"
                         value={standings[goal.id] ?? ''}
                         onChange={e => setStandings(prev => ({ ...prev, [goal.id]: e.target.value }))}
                       />
@@ -209,9 +205,9 @@ export default function MonthlyClosePage() {
           </Card>
 
           {/* Volgende maand */}
-          <Card className="border-border/50">
+          <Card>
             <div className="px-6 py-4 space-y-3">
-              <h2 className="text-[13px] font-semibold">Volgende maand</h2>
+              <h2 className="text-sm font-semibold">Volgende maand</h2>
               <div className="space-y-2">
                 <div className="flex items-center gap-3">
                   <label htmlFor="next-budget" className="text-[13px] text-muted-foreground flex-1">
@@ -223,7 +219,7 @@ export default function MonthlyClosePage() {
                       id="next-budget"
                       type="text"
                       inputMode="decimal"
-                      className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1.5 bg-card text-foreground tabular-nums w-28 text-right"
+                      className="input-base tabular-nums w-28 text-right"
                       value={nextBudget}
                       onChange={e => setNextBudget(e.target.value)}
                     />
@@ -235,7 +231,7 @@ export default function MonthlyClosePage() {
                   </label>
                   <textarea
                     id="close-notes"
-                    className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1.5 bg-card text-foreground resize-none"
+                    className="input-base resize-none"
                     rows={3}
                     value={notes}
                     onChange={e => setNotes(e.target.value)}
@@ -254,6 +250,6 @@ export default function MonthlyClosePage() {
           </Button>
         </div>
       )}
-    </div>
+    </PageLayout>
   );
 }

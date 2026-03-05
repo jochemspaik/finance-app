@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { MonthSelector } from '@/components/MonthSelector';
+import { PageLayout } from '@/components/PageLayout';
 import { toast } from 'sonner';
 import { formatEuro, formatMonth } from '@/lib/format';
 import type { Category } from '@/lib/types';
@@ -140,14 +141,10 @@ export default function TransactionsPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 pt-6 sm:pt-8">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight">Transacties</h1>
-          {selectedMonth && (
-            <p className="text-[13px] text-muted-foreground capitalize">{formatMonth(selectedMonth)}</p>
-          )}
-        </div>
+    <PageLayout
+      title="Transacties"
+      subtitle={selectedMonth ? formatMonth(selectedMonth) : undefined}
+      actions={
         <div className="flex items-center gap-2">
           {selectedMonth && (
             <button
@@ -159,25 +156,28 @@ export default function TransactionsPage() {
           )}
           <MonthSelector months={months} selectedMonth={selectedMonth} onSelect={setSelectedMonth} />
         </div>
-      </div>
+      }
+    >
       <div className="flex items-center gap-2 mb-6">
+        <label className="sr-only" htmlFor="transaction-search">Zoek transacties</label>
         <input
+          id="transaction-search"
           type="text"
           placeholder="Zoek transacties..."
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
-          className="flex-1 text-[13px] border border-border/50 rounded-lg px-3 py-1.5 bg-card text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-ring"
+          className="flex-1 input-base px-3 placeholder:text-muted-foreground/50"
         />
         {uncategorizedCount > 0 && (
           <>
-            <span className="text-[13px] text-amber-400">{uncategorizedCount} ongecategoriseerd</span>
+            <span className="text-[13px] text-warning">{uncategorizedCount} ongecategoriseerd</span>
             <Link to="/review" className="text-[13px] text-muted-foreground underline underline-offset-2 hover:text-foreground transition-colors">Categoriseer met AI</Link>
           </>
         )}
         <Button
           variant={showUncategorizedOnly ? 'default' : 'outline'}
           size="sm"
-          className="rounded-lg text-[13px] h-7"
+          className=""
           onClick={() => setShowUncategorizedOnly(!showUncategorizedOnly)}
         >
           {showUncategorizedOnly ? 'Toon alle' : 'Alleen ongecategoriseerd'}
@@ -188,14 +188,14 @@ export default function TransactionsPage() {
       </div>
 
       {error ? (
-        <p className="text-[13px] text-red-400">{error}</p>
+        <p className="text-[13px] text-negative">{error}</p>
       ) : transactions.length === 0 ? (
-        <Card className="p-6 border-dashed border-border/50">
+        <Card className="p-6 border-dashed">
           <p className="text-[13px] font-medium mb-1">Nog geen transacties</p>
           <p className="text-[13px] text-muted-foreground mb-4">
             Importeer een CSV-bestand om je transacties te bekijken.
           </p>
-          <Button asChild size="sm" className="rounded-lg text-[13px] h-7">
+          <Button asChild size="sm" className="">
             <Link to="/import">Transacties importeren</Link>
           </Button>
         </Card>
@@ -210,7 +210,7 @@ export default function TransactionsPage() {
                     <p className="text-sm font-semibold capitalize">{formatDayHeader(group.date)}</p>
                     <span className="text-[11px] text-muted-foreground">{group.transactions.length} transactie{group.transactions.length !== 1 ? 's' : ''}</span>
                   </div>
-                  <p className={`text-[12px] tabular-nums font-medium ${dayTotal >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                  <p className={`text-[12px] tabular-nums font-medium ${dayTotal >= 0 ? 'text-positive' : 'text-negative'}`}>
                     {formatEuro(dayTotal)}
                   </p>
                 </div>
@@ -232,7 +232,7 @@ export default function TransactionsPage() {
                         {editingId === tx.id ? (
                           <select
                             autoFocus
-                            className="text-[13px] border border-border/50 rounded-lg px-2 py-1 bg-card text-foreground"
+                            className="input-base px-2 py-1"
                             defaultValue=""
                             onChange={e => {
                               const catId = parseInt(e.target.value, 10);
@@ -246,12 +246,12 @@ export default function TransactionsPage() {
                             ))}
                           </select>
                         ) : (
-                          <button onClick={() => setEditingId(tx.id)}>
+                          <button onClick={() => setEditingId(tx.id)} className="focus-visible:ring-1 focus-visible:ring-ring rounded-md">
                             {tx.categoryId ? (
                               <span
                                 className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium"
                                 style={{
-                                  backgroundColor: `${categoryMap.get(tx.categoryId)?.color}18`,
+                                  backgroundColor: categoryMap.get(tx.categoryId)?.color ? `color-mix(in oklch, ${categoryMap.get(tx.categoryId)!.color} 10%, transparent)` : undefined,
                                   color: categoryMap.get(tx.categoryId)?.color || undefined,
                                 }}
                               >
@@ -268,7 +268,7 @@ export default function TransactionsPage() {
                         )}
                       </div>
                       <p className={`text-sm font-semibold tabular-nums shrink-0 w-24 text-right ${
-                        tx.amountCents >= 0 ? 'text-emerald-400' : ''
+                        tx.amountCents >= 0 ? 'text-positive' : ''
                       }`}>
                         {formatEuro(tx.amountCents)}
                       </p>
@@ -280,6 +280,6 @@ export default function TransactionsPage() {
           })}
         </div>
       )}
-    </div>
+    </PageLayout>
   );
 }

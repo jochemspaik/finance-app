@@ -11,16 +11,16 @@ import MonthlyClosePage from './pages/MonthlyClosePage';
 
 function NavBar() {
   const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `px-3 py-1.5 text-[13px] font-medium rounded-lg transition-all duration-150 ${
+    `px-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-150 ${
       isActive
-        ? 'bg-accent text-foreground'
+        ? 'bg-brand-accent/15 text-brand-accent'
         : 'text-muted-foreground hover:text-foreground'
     }`;
 
   return (
     <nav className="border-b border-border/50 bg-background/80 backdrop-blur-sm sticky top-0 z-50">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 flex items-center h-12 gap-0.5 overflow-x-auto">
-        <span className="text-lg font-black tracking-tighter mr-6 text-foreground/90">Lumina.</span>
+        <span className="text-lg font-black tracking-tighter mr-6 text-brand-accent">Lumina.</span>
         <NavLink to="/" end className={linkClass}>Cockpit</NavLink>
         <NavLink to="/analyse" className={linkClass}>Analyse</NavLink>
         <NavLink to="/transactions" className={linkClass}>Transacties</NavLink>

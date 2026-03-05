@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
+import { PageLayout } from '@/components/PageLayout';
 import { formatEuro } from '@/lib/format';
 import type { Goal } from '@/lib/types';
 
@@ -88,7 +89,7 @@ function formToPayload(form: GoalForm) {
   return payload;
 }
 
-const inputClass = 'text-[13px] border border-border/50 rounded-lg px-2.5 py-1.5 bg-card text-foreground w-full focus:outline-none focus:ring-1 focus:ring-ring';
+const inputClass = 'input-base w-full';
 
 export default function GoalsPage() {
   useEffect(() => { document.title = 'Lumina — Doelen'; }, []);
@@ -181,20 +182,18 @@ export default function GoalsPage() {
   const isEditing = showCreate || editingId != null;
 
   return (
-    <div className="p-6 pt-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-lg font-semibold tracking-tight">Doelen</h1>
-        {!isEditing && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="rounded-lg text-[13px] h-7"
-            onClick={startCreate}
-          >
-            + Nieuw doel
-          </Button>
-        )}
-      </div>
+    <PageLayout
+      title="Doelen"
+      actions={!isEditing ? (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={startCreate}
+        >
+          + Nieuw doel
+        </Button>
+      ) : undefined}
+    >
 
       {error ? (
         <p className="text-[13px] text-red-400">{error}</p>
@@ -302,10 +301,10 @@ export default function GoalsPage() {
                   />
                 </div>
                 <div className="flex items-center gap-2 pt-1">
-                  <Button size="sm" className="rounded-lg text-[13px] h-7" onClick={handleSave}>
+                  <Button size="sm" className="" onClick={handleSave}>
                     Opslaan
                   </Button>
-                  <Button variant="ghost" size="sm" className="rounded-lg text-[13px] h-7" onClick={cancelForm}>
+                  <Button variant="ghost" size="sm" className="" onClick={cancelForm}>
                     Annuleren
                   </Button>
                 </div>
@@ -314,14 +313,14 @@ export default function GoalsPage() {
           )}
 
           {goals.length === 0 && !isEditing ? (
-            <Card className="p-6 border-dashed border-border/50">
+            <Card className="p-6 border-dashed">
               <p className="text-[13px] font-medium mb-1">Stel financiële doelen in</p>
               <p className="text-[13px] text-muted-foreground mb-4">
                 Houd je spaardoelen, schulden en investeringen bij.
               </p>
               <Button
                 size="sm"
-                className="rounded-lg text-[13px] h-7"
+                className=""
                 onClick={startCreate}
               >
                 + Nieuw doel
@@ -358,7 +357,7 @@ export default function GoalsPage() {
                             <div className="flex items-center gap-2 mt-1">
                               <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
                                 <div
-                                  className="h-full rounded-full bg-emerald-400 transition-all"
+                                  className="h-full rounded-full bg-positive transition-all"
                                   style={{ width: `${Math.min(100, Math.round((goal.currentCents / goal.targetCents) * 100))}%` }}
                                 />
                               </div>
@@ -427,6 +426,6 @@ export default function GoalsPage() {
           )}
         </>
       )}
-    </div>
+    </PageLayout>
   );
 }

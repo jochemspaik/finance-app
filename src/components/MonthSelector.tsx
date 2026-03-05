@@ -17,14 +17,15 @@ export function MonthSelector({ months, selectedMonth, onSelect }: MonthSelector
       <Button
         variant="ghost"
         size="sm"
-        className="h-7 w-7 p-0 rounded-lg"
+        className="h-9 w-9 p-0"
         disabled={monthIdx >= months.length - 1}
         onClick={() => onSelect(months[monthIdx + 1])}
+        aria-label="Vorige maand"
       >
         &larr;
       </Button>
       <select
-        className="text-[13px] border border-border/50 rounded-lg px-2.5 py-1 bg-card text-foreground capitalize"
+        className="input-base py-1 capitalize"
         value={selectedMonth}
         onChange={e => onSelect(e.target.value)}
       >
@@ -35,9 +36,10 @@ export function MonthSelector({ months, selectedMonth, onSelect }: MonthSelector
       <Button
         variant="ghost"
         size="sm"
-        className="h-7 w-7 p-0 rounded-lg"
+        className="h-9 w-9 p-0"
         disabled={monthIdx <= 0}
         onClick={() => onSelect(months[monthIdx - 1])}
+        aria-label="Volgende maand"
       >
         &rarr;
       </Button>

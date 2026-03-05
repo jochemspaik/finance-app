@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { MonthWrapUpCard } from '@/components/MonthWrapUpCard';
+import { PageLayout } from '@/components/PageLayout';
 import { formatEuro, formatEuroCompact, formatMonth } from '@/lib/format';
 import type { Goal, CockpitData } from '@/lib/types';
 
@@ -15,12 +16,16 @@ function debtPayoffDate(currentCents: number, monthlyPaymentCents: number): stri
 }
 
 function progressBarColor(spent: number, budget: number, dayOfMonth: number, daysInMonth: number): string {
-  if (budget <= 0) return '#f43f5e';
+  const style = getComputedStyle(document.documentElement);
+  const positive = style.getPropertyValue('--color-positive').trim() || '#34d399';
+  const warning = style.getPropertyValue('--color-warning').trim() || '#facc15';
+  const negative = style.getPropertyValue('--color-negative').trim() || '#f43f5e';
+  if (budget <= 0) return negative;
   const spentRatio = Math.abs(spent) / budget;
   const paceRatio = dayOfMonth / daysInMonth;
-  if (spentRatio <= paceRatio) return '#34d399';
-  if (spentRatio <= paceRatio * 1.2) return '#facc15';
-  return '#f43f5e';
+  if (spentRatio <= paceRatio) return positive;
+  if (spentRatio <= paceRatio * 1.2) return warning;
+  return negative;
 }
 
 function goalIcon(goal: Goal): string {
@@ -93,24 +98,21 @@ export default function CockpitPage() {
   }, [selectedMonth]);
 
   return (
-    <div className="p-4 sm:p-6 pt-6 sm:pt-8">
-      <div className="mb-6">
-        <h1 className="text-lg font-semibold tracking-tight">{greeting()}</h1>
-        {selectedMonth && (
-          <p className="text-[13px] text-muted-foreground capitalize">{formatMonth(selectedMonth)}</p>
-        )}
-      </div>
+    <PageLayout
+      title={greeting()}
+      subtitle={selectedMonth ? formatMonth(selectedMonth) : undefined}
+    >
 
       {error ? (
-        <p className="text-[13px] text-red-400">{error}</p>
+        <p className="text-[13px] text-negative">{error}</p>
       ) : !data ? (
         monthsLoaded && months.length === 0 ? (
-          <Card className="p-6 border-dashed border-border/50">
+          <Card className="p-6 border-dashed">
             <p className="text-[13px] font-medium mb-1">Welkom bij Lumina</p>
             <p className="text-[13px] text-muted-foreground mb-4">
               Importeer je eerste banktransacties om je cockpit te vullen.
             </p>
-            <Button asChild size="sm" className="rounded-lg text-[13px] h-7">
+            <Button asChild size="sm" className="">
               <Link to="/import">Transacties importeren</Link>
             </Button>
           </Card>
@@ -122,17 +124,14 @@ export default function CockpitPage() {
           {/* Left column */}
           <div className="lg:col-span-8 space-y-6">
             {/* Hero: Nog te besteden / Budget overschreden */}
-            <Card className="p-6 border-border/50">
-              <p className={`mb-1 ${data.remaining < 0 ? 'text-sm font-semibold text-red-400' : 'text-[11px] uppercase tracking-wider text-muted-foreground'}`}>
+            <div>
+              <p className={`mb-1 ${data.remaining < 0 ? 'text-sm font-semibold text-negative' : 'text-xs uppercase tracking-wider text-muted-foreground'}`}>
                 {data.remaining < 0 ? 'Budget overschreden' : 'Nog te besteden'}
               </p>
-              <p className={`text-3xl font-bold tabular-nums font-serif ${data.remaining < 0 ? 'text-red-400' : ''}`}>
+              <p className={`text-5xl font-bold tabular-nums font-serif ${data.remaining < 0 ? 'text-negative' : ''}`}>
                 {data.remaining < 0 ? formatEuro(Math.abs(data.remaining)) : formatEuro(data.remaining)}
               </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                veilig te besteden deze maand
-              </p>
-              <div className="mt-3 h-2 rounded-full bg-muted overflow-hidden relative" data-testid="budget-progress">
+              <div className="mt-4 h-2 rounded-full bg-muted overflow-hidden relative" data-testid="budget-progress">
                 <div
                   data-testid="budget-progress-fill"
                   className="h-full rounded-full transition-all"
@@ -148,27 +147,27 @@ export default function CockpitPage() {
                 />
               </div>
               <p className="text-[11px] text-muted-foreground mt-1.5">
-                van {formatEuro(data.budget)} variabel budget
+                van {formatEuro(data.budget)}
               </p>
-            </Card>
+            </div>
 
             {/* Breakdown */}
-            <div className="space-y-2">
+            <div className="border-t border-border/50 pt-4 space-y-1.5">
               <div className="flex items-center justify-between">
-                <p className="text-[13px] text-muted-foreground">Inkomen</p>
-                <p className="text-[13px] font-medium tabular-nums font-serif text-emerald-400">
+                <p className="text-sm text-muted-foreground">Inkomen</p>
+                <p className="text-sm tabular-nums text-muted-foreground">
                   {formatEuro(data.income)}
                 </p>
               </div>
               <div className="flex items-center justify-between">
-                <p className="text-[13px] text-muted-foreground">Vaste lasten</p>
-                <p className="text-[13px] font-medium tabular-nums font-serif text-red-400">
+                <p className="text-sm text-muted-foreground">Vaste lasten</p>
+                <p className="text-sm tabular-nums text-muted-foreground">
                   {formatEuro(Math.abs(data.fixedExpenses))}
                 </p>
               </div>
               <div className="flex items-center justify-between">
-                <p className="text-[13px] text-muted-foreground">Variabel</p>
-                <p className="text-[13px] font-medium tabular-nums font-serif text-red-400">
+                <p className="text-sm text-muted-foreground">Variabel</p>
+                <p className="text-sm tabular-nums text-muted-foreground">
                   {formatEuro(Math.abs(data.variableExpenses))}
                 </p>
               </div>
@@ -176,14 +175,14 @@ export default function CockpitPage() {
 
             {/* Uncategorized warning — hidden in last 3 days when MonthWrapUpCard covers it */}
             {data.uncategorizedCount > 0 && dayOfMonth <= daysInMonth - 3 && (
-              <Card className="p-4 border-border/50 border-amber-400/30">
+              <Card className="p-4 border-warning/30">
                 <div className="flex items-center justify-between">
-                  <p className="text-[13px] text-amber-400">
+                  <p className="text-[13px] text-warning">
                     {data.uncategorizedCount} ongecategoriseerde transactie{data.uncategorizedCount !== 1 ? 's' : ''}
                   </p>
                   <Link
                     to="/review"
-                    className="text-[13px] text-amber-400 hover:text-amber-300 font-medium"
+                    className="text-sm text-warning hover:text-warning/80 font-medium"
                   >
                     Categoriseer
                   </Link>
@@ -217,7 +216,7 @@ export default function CockpitPage() {
           </div>
         </div>
       )}
-    </div>
+    </PageLayout>
   );
 }
 
@@ -244,7 +243,7 @@ function GoalCard({ goal }: { goal: Goal }) {
             <div className="flex items-center gap-2">
               <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-emerald-400 transition-all"
+                  className="h-full rounded-full bg-positive transition-all"
                   style={{ width: `${Math.min(100, pct)}%` }}
                 />
               </div>
