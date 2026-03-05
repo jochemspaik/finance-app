@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { PageLayout } from '@/components/PageLayout';
-import { formatEuro } from '@/lib/format';
+import { formatEuro, goalTypeColor } from '@/lib/format';
 import type { Goal } from '@/lib/types';
 
 interface GoalForm {
@@ -196,7 +196,7 @@ export default function GoalsPage() {
     >
 
       {error ? (
-        <p className="text-[13px] text-red-400">{error}</p>
+        <p className="text-[13px] text-negative">{error}</p>
       ) : loading ? (
         <p className="text-[13px] text-muted-foreground">Laden...</p>
       ) : (
@@ -357,8 +357,8 @@ export default function GoalsPage() {
                             <div className="flex items-center gap-2 mt-1">
                               <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
                                 <div
-                                  className="h-full rounded-full bg-positive transition-all"
-                                  style={{ width: `${Math.min(100, Math.round((goal.currentCents / goal.targetCents) * 100))}%` }}
+                                  className="h-full rounded-full transition-all"
+                                  style={{ width: `${Math.min(100, Math.round((goal.currentCents / goal.targetCents) * 100))}%`, backgroundColor: goalTypeColor(goal.type) }}
                                 />
                               </div>
                               <p className="text-[11px] tabular-nums text-muted-foreground">
@@ -382,7 +382,7 @@ export default function GoalsPage() {
                               <Button
                                 variant="ghost"
                                 size="xs"
-                                className="text-[11px] text-red-400"
+                                className="text-[11px] text-negative"
                                 onClick={() => handleDelete(goal.id)}
                               >
                                 Ja
@@ -409,7 +409,7 @@ export default function GoalsPage() {
                               <Button
                                 variant="ghost"
                                 size="xs"
-                                className="text-[11px] text-red-400"
+                                className="text-[11px] text-negative"
                                 onClick={() => setDeleteConfirm(goal.id)}
                               >
                                 Verwijder

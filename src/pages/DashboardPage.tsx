@@ -6,7 +6,7 @@ import { PageLayout } from '@/components/PageLayout';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { BarChart, Bar, XAxis, YAxis, Cell, LineChart, Line, Area, Legend } from 'recharts';
-import { formatEuro, formatEuroCompact, formatMonth, formatMonthShort, extractCounterparty, formatDateShort } from '@/lib/format';
+import { formatEuro, formatEuroCompact, formatMonth, formatMonthShort, extractCounterparty, formatDateShort, cssVar } from '@/lib/format';
 
 interface CategoryBreakdown {
   categoryId: number | null;
@@ -139,13 +139,18 @@ export default function DashboardPage() {
     netto: (t.totalIncome + t.totalExpenses) / 100,
   }));
 
+  const colorPositive = cssVar('--color-positive', '#34d399');
+  const colorNegative = cssVar('--color-negative', '#f87171');
+  const colorNeutral = cssVar('--color-chart-neutral', '#60a5fa');
+  const tickColor = cssVar('--muted-foreground', 'oklch(0.60 0.01 260)');
+
   const trendBarConfig: ChartConfig = {
-    uitgaven: { label: 'Uitgaven', color: '#f87171' },
-    inkomen: { label: 'Inkomen', color: '#34d399' },
+    uitgaven: { label: 'Uitgaven', color: colorNegative },
+    inkomen: { label: 'Inkomen', color: colorPositive },
   };
 
   const trendLineConfig: ChartConfig = {
-    netto: { label: 'Netto', color: '#60a5fa' },
+    netto: { label: 'Netto', color: colorNeutral },
   };
 
   return (
@@ -237,7 +242,7 @@ export default function DashboardPage() {
                       <XAxis
                         type="number"
                         tickFormatter={(v: number) => formatEuroCompact(v * 100)}
-                        tick={{ fontSize: 11, fill: 'oklch(0.60 0.01 260)' }}
+                        tick={{ fontSize: 11, fill: tickColor }}
                         axisLine={false}
                         tickLine={false}
                       />
@@ -245,7 +250,7 @@ export default function DashboardPage() {
                         type="category"
                         dataKey="name"
                         width={100}
-                        tick={{ fontSize: 12, fill: 'oklch(0.75 0 0)' }}
+                        tick={{ fontSize: 12, fill: tickColor }}
                         axisLine={false}
                         tickLine={false}
                       />
@@ -299,13 +304,13 @@ export default function DashboardPage() {
                       >
                         <XAxis
                           dataKey="month"
-                          tick={{ fontSize: 11, fill: 'oklch(0.60 0.01 260)' }}
+                          tick={{ fontSize: 11, fill: tickColor }}
                           axisLine={false}
                           tickLine={false}
                         />
                         <YAxis
                           tickFormatter={(v: number) => formatEuroCompact(v * 100)}
-                          tick={{ fontSize: 11, fill: 'oklch(0.60 0.01 260)' }}
+                          tick={{ fontSize: 11, fill: tickColor }}
                           axisLine={false}
                           tickLine={false}
                         />
@@ -319,8 +324,8 @@ export default function DashboardPage() {
                         <Legend
                           wrapperStyle={{ fontSize: '11px' }}
                         />
-                        <Bar dataKey="inkomen" fill="#34d399" fillOpacity={0.8} radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="uitgaven" fill="#f87171" fillOpacity={0.8} radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="inkomen" fill={colorPositive} fillOpacity={0.8} radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="uitgaven" fill={colorNegative} fillOpacity={0.8} radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ChartContainer>
                   </Card>
@@ -334,19 +339,19 @@ export default function DashboardPage() {
                       >
                         <defs>
                           <linearGradient id="nettoGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#60a5fa" stopOpacity={0.3} />
-                            <stop offset="100%" stopColor="#60a5fa" stopOpacity={0} />
+                            <stop offset="0%" stopColor={colorNeutral} stopOpacity={0.3} />
+                            <stop offset="100%" stopColor={colorNeutral} stopOpacity={0} />
                           </linearGradient>
                         </defs>
                         <XAxis
                           dataKey="month"
-                          tick={{ fontSize: 11, fill: 'oklch(0.60 0.01 260)' }}
+                          tick={{ fontSize: 11, fill: tickColor }}
                           axisLine={false}
                           tickLine={false}
                         />
                         <YAxis
                           tickFormatter={(v: number) => formatEuroCompact(v * 100)}
-                          tick={{ fontSize: 11, fill: 'oklch(0.60 0.01 260)' }}
+                          tick={{ fontSize: 11, fill: tickColor }}
                           axisLine={false}
                           tickLine={false}
                         />
@@ -366,9 +371,9 @@ export default function DashboardPage() {
                         <Line
                           type="monotone"
                           dataKey="netto"
-                          stroke="#60a5fa"
+                          stroke={colorNeutral}
                           strokeWidth={2}
-                          dot={{ fill: '#60a5fa', r: 4 }}
+                          dot={{ fill: colorNeutral, r: 4 }}
                         />
                       </LineChart>
                     </ChartContainer>

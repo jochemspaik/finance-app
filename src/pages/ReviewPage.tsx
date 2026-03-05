@@ -292,7 +292,7 @@ export default function ReviewPage() {
   if (error) {
     return (
       <PageLayout title="AI Categorisatie" maxWidth="max-w-2xl mx-auto">
-        <p className="text-sm text-red-400">{error}</p>
+        <p className="text-sm text-negative">{error}</p>
       </PageLayout>
     );
   }

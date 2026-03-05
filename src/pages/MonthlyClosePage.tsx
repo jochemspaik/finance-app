@@ -125,7 +125,7 @@ export default function MonthlyClosePage() {
     >
 
       {error ? (
-        <p className="text-[13px] text-red-400">{error}</p>
+        <p className="text-[13px] text-negative">{error}</p>
       ) : !loaded ? (
         <p className="text-[13px] text-muted-foreground">Laden...</p>
       ) : closed ? (

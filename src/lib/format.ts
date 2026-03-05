@@ -31,3 +31,21 @@ export function formatDateShort(dateStr: string): string {
   const date = new Date(dateStr + 'T00:00:00');
   return date.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
 }
+
+/** Read a CSS custom property value from :root */
+export function cssVar(name: string, fallback: string): string {
+  if (typeof document === 'undefined') return fallback;
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+}
+
+/** Goal type → CSS color for progress bars and charts */
+export function goalTypeColor(type: string): string {
+  switch (type) {
+    case 'buffer': return cssVar('--color-positive', '#34d399');
+    case 'debt': return cssVar('--color-warning', '#facc15');
+    case 'saving': return cssVar('--color-chart-neutral', '#60a5fa');
+    case 'pension': return 'oklch(0.70 0.12 300)';
+    case 'investment': return 'oklch(0.72 0.12 185)';
+    default: return cssVar('--color-positive', '#34d399');
+  }
+}

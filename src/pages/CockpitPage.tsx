@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { MonthWrapUpCard } from '@/components/MonthWrapUpCard';
 import { PageLayout } from '@/components/PageLayout';
-import { formatEuro, formatEuroCompact, formatMonth } from '@/lib/format';
+import { formatEuro, formatEuroCompact, formatMonth, goalTypeColor } from '@/lib/format';
 import type { Goal, CockpitData } from '@/lib/types';
 
 function debtPayoffDate(currentCents: number, monthlyPaymentCents: number): string {
@@ -243,8 +243,8 @@ function GoalCard({ goal }: { goal: Goal }) {
             <div className="flex items-center gap-2">
               <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-positive transition-all"
-                  style={{ width: `${Math.min(100, pct)}%` }}
+                  className="h-full rounded-full transition-all"
+                  style={{ width: `${Math.min(100, pct)}%`, backgroundColor: goalTypeColor(goal.type) }}
                 />
               </div>
               <p className="text-[11px] tabular-nums text-muted-foreground">{pct}%</p>
