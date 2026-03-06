@@ -174,7 +174,7 @@ export default function ImportPage() {
 
       if (data.imported > 0) {
         toast.success(`${data.imported} nieuwe transacties opgehaald (${data.skipped} overgeslagen)`);
-        navigate('/review');
+        navigate('/');
       } else {
         toast.success(`Alles is al up-to-date (${data.fetched} opgehaald, ${data.skipped} overgeslagen)`);
       }
@@ -191,10 +191,7 @@ export default function ImportPage() {
   const totalImported = results.reduce((sum, r) => sum + (r.imported ?? 0), 0);
 
   return (
-    <PageLayout title="Import">
-      <p className="text-sm text-muted-foreground -mt-4 mb-6">
-        Importeer CSV — duplicaten worden overgeslagen.
-      </p>
+    <PageLayout title="Import" subtitle="Importeer CSV — duplicaten worden overgeslagen.">
 
       <Card className="p-5 max-w-md mb-6">
         <div className="flex items-center justify-between mb-3">
@@ -288,7 +285,7 @@ export default function ImportPage() {
 
         {!loading && totalImported > 0 && (
           <Button
-            onClick={() => navigate('/review')}
+            onClick={() => navigate('/')}
             size="sm"
             className="w-full rounded-lg mt-4"
           >

@@ -202,7 +202,7 @@ export default function GoalsPage() {
       ) : (
         <>
           {isEditing && (
-            <div className="border border-border/50 rounded-lg p-4 mb-6 bg-card">
+            <Card className="p-4 mb-6">
               <div className="grid gap-3">
                 <div>
                   <label htmlFor="goal-name" className="text-[11px] text-muted-foreground block mb-1">Naam</label>
@@ -301,15 +301,15 @@ export default function GoalsPage() {
                   />
                 </div>
                 <div className="flex items-center gap-2 pt-1">
-                  <Button size="sm" className="" onClick={handleSave}>
+                  <Button size="sm" onClick={handleSave}>
                     Opslaan
                   </Button>
-                  <Button variant="ghost" size="sm" className="" onClick={cancelForm}>
+                  <Button variant="ghost" size="sm" onClick={cancelForm}>
                     Annuleren
                   </Button>
                 </div>
               </div>
-            </div>
+            </Card>
           )}
 
           {goals.length === 0 && !isEditing ? (
@@ -320,7 +320,6 @@ export default function GoalsPage() {
               </p>
               <Button
                 size="sm"
-                className=""
                 onClick={startCreate}
               >
                 + Nieuw doel
@@ -375,7 +374,7 @@ export default function GoalsPage() {
                             )}
                           </p>
                         </div>
-                        <div className="shrink-0 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="shrink-0 flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
                           {deleteConfirm === goal.id ? (
                             <>
                               <span className="text-[11px] text-muted-foreground mr-1">Weet je het zeker?</span>

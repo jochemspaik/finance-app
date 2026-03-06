@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { MonthWrapUpCard } from '@/components/MonthWrapUpCard';
 import { PageLayout } from '@/components/PageLayout';
+import { useMonths } from '@/hooks/useMonths';
 import { formatEuro, formatEuroCompact, formatMonth, goalTypeColor } from '@/lib/format';
 import type { Goal, CockpitData } from '@/lib/types';
+
+const AnalyticsSection = lazy(() => import('@/components/AnalyticsSection'));
 
 function debtPayoffDate(currentCents: number, monthlyPaymentCents: number): string {
   if (!monthlyPaymentCents || monthlyPaymentCents <= 0) return 'onbekend';
@@ -50,31 +53,28 @@ function greeting(): string {
 export default function CockpitPage() {
   useEffect(() => { document.title = 'Lumina — Cockpit'; }, []);
 
-  const [months, setMonths] = useState<string[]>([]);
-  const [selectedMonth, setSelectedMonth] = useState<string>('');
+  const { months, selectedMonth, loading: monthsLoading } = useMonths();
   const [data, setData] = useState<CockpitData | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [monthsLoaded, setMonthsLoaded] = useState(false);
+  const [analyticsVisible, setAnalyticsVisible] = useState(false);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => { if (entry.isIntersecting) setAnalyticsVisible(true); },
+      { rootMargin: '200px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [data]);
 
   const now = new Date();
   const dayOfMonth = now.getDate();
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const todayPct = (dayOfMonth / daysInMonth) * 100;
-
-  useEffect(() => {
-    fetch('/api/dashboard/months')
-      .then(r => {
-        if (!r.ok) throw new Error(`${r.status}`);
-        return r.json();
-      })
-      .then((m: string[]) => {
-        setMonths(m);
-        setMonthsLoaded(true);
-        if (m.length > 0) setSelectedMonth(m[0]);
-      })
-      .catch(() => setError('Kan geen verbinding maken met de server'));
-  }, []);
 
   useEffect(() => {
     fetch('/api/goals')
@@ -106,13 +106,13 @@ export default function CockpitPage() {
       {error ? (
         <p className="text-[13px] text-negative">{error}</p>
       ) : !data ? (
-        monthsLoaded && months.length === 0 ? (
+        !monthsLoading && months.length === 0 ? (
           <Card className="p-6 border-dashed">
             <p className="text-[13px] font-medium mb-1">Welkom bij Lumina</p>
             <p className="text-[13px] text-muted-foreground mb-4">
               Importeer je eerste banktransacties om je cockpit te vullen.
             </p>
-            <Button asChild size="sm" className="">
+            <Button asChild size="sm">
               <Link to="/import">Transacties importeren</Link>
             </Button>
           </Card>
@@ -120,6 +120,7 @@ export default function CockpitPage() {
           <p className="text-[13px] text-muted-foreground">Laden...</p>
         )
       ) : (
+        <>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left column */}
           <div className="lg:col-span-8 space-y-6">
@@ -155,19 +156,19 @@ export default function CockpitPage() {
             <div className="border-t border-border/50 pt-4 space-y-1.5">
               <div className="flex items-center justify-between">
                 <p className="text-sm text-muted-foreground">Inkomen</p>
-                <p className="text-sm tabular-nums text-muted-foreground">
+                <p className="text-sm tabular-nums">
                   {formatEuro(data.income)}
                 </p>
               </div>
               <div className="flex items-center justify-between">
                 <p className="text-sm text-muted-foreground">Vaste lasten</p>
-                <p className="text-sm tabular-nums text-muted-foreground">
+                <p className="text-sm tabular-nums">
                   {formatEuro(Math.abs(data.fixedExpenses))}
                 </p>
               </div>
               <div className="flex items-center justify-between">
                 <p className="text-sm text-muted-foreground">Variabel</p>
-                <p className="text-sm tabular-nums text-muted-foreground">
+                <p className="text-sm tabular-nums">
                   {formatEuro(Math.abs(data.variableExpenses))}
                 </p>
               </div>
@@ -181,7 +182,7 @@ export default function CockpitPage() {
                     {data.uncategorizedCount} ongecategoriseerde transactie{data.uncategorizedCount !== 1 ? 's' : ''}
                   </p>
                   <Link
-                    to="/review"
+                    to="/transactions?uncategorized=true"
                     className="text-sm text-warning hover:text-warning/80 font-medium"
                   >
                     Categoriseer
@@ -215,6 +216,16 @@ export default function CockpitPage() {
             />
           </div>
         </div>
+
+        {/* Analytics section — lazy loaded on scroll */}
+        <div ref={sentinelRef} className="border-t border-border/50 pt-6 mt-6">
+          {analyticsVisible && (
+            <Suspense fallback={<p className="text-[13px] text-muted-foreground">Analyse laden...</p>}>
+              <AnalyticsSection selectedMonth={selectedMonth} />
+            </Suspense>
+          )}
+        </div>
+        </>
       )}
     </PageLayout>
   );

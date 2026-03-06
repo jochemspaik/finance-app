@@ -4,6 +4,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { MonthSelector } from '@/components/MonthSelector';
 import { PageLayout } from '@/components/PageLayout';
+import { useMonths } from '@/hooks/useMonths';
 import { toast } from 'sonner';
 import { formatEuro, formatMonth } from '@/lib/format';
 import type { CockpitData, Goal, MonthlyPlan } from '@/lib/types';
@@ -11,32 +12,21 @@ import type { CockpitData, Goal, MonthlyPlan } from '@/lib/types';
 export default function MonthlyClosePage() {
   useEffect(() => { document.title = 'Lumina — Maandafsluiting'; }, []);
 
-  const [months, setMonths] = useState<string[]>([]);
-  const [selectedMonth, setSelectedMonth] = useState('');
+  const { months, selectedMonth, setSelectedMonth } = useMonths();
   const [cockpitData, setCockpitData] = useState<CockpitData | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [goalsLoaded, setGoalsLoaded] = useState(false);
   const [standings, setStandings] = useState<Record<number, string>>({});
   const [nextBudget, setNextBudget] = useState('');
   const [notes, setNotes] = useState('');
+  const [showNotes, setShowNotes] = useState(false);
   const [closing, setClosing] = useState(false);
   const [closed, setClosed] = useState(false);
   const [plan, setPlan] = useState<MonthlyPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Load months and goals on mount
+  // Load goals on mount
   useEffect(() => {
-    fetch('/api/dashboard/months')
-      .then(r => {
-        if (!r.ok) throw new Error(`${r.status}`);
-        return r.json();
-      })
-      .then((m: string[]) => {
-        setMonths(m);
-        if (m.length > 0) setSelectedMonth(m[0]);
-      })
-      .catch(() => setError('Kan geen verbinding maken met de server'));
-
     fetch('/api/goals')
       .then(r => {
         if (!r.ok) throw new Error(`${r.status}`);
@@ -78,7 +68,10 @@ export default function MonthlyClosePage() {
       })
       .then((p: MonthlyPlan | null) => {
         setPlan(p);
-        if (p?.notes) setNotes(p.notes);
+        if (p?.notes) {
+          setNotes(p.notes);
+          setShowNotes(true);
+        }
       })
       .catch(() => {});
   }, [selectedMonth]);
@@ -130,15 +123,13 @@ export default function MonthlyClosePage() {
         <p className="text-[13px] text-muted-foreground">Laden...</p>
       ) : closed ? (
         <div className="space-y-4">
-          <Card>
-            <div className="px-6 py-4">
+          <Card className="p-5">
               <p className="text-[13px]">
                 Maand afgesloten! Snapshots opgeslagen voor {goals.length} doelen.
               </p>
               <Link to="/" className="text-[13px] text-primary hover:underline mt-2 inline-block">
                 Terug naar cockpit
               </Link>
-            </div>
           </Card>
         </div>
       ) : (
@@ -149,36 +140,15 @@ export default function MonthlyClosePage() {
             </p>
           )}
 
-          {/* Samenvatting */}
-          <Card>
-            <div className="px-6 py-4 space-y-2">
-              <h2 className="text-sm font-semibold">Samenvatting</h2>
-              <div className="space-y-1 text-[13px]">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Inkomen</span>
-                  <span className="tabular-nums">{formatEuro(cockpitData.income)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Vaste lasten</span>
-                  <span className="tabular-nums">{formatEuro(cockpitData.fixedExpenses)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Variabel</span>
-                  <span className="tabular-nums">{formatEuro(cockpitData.variableExpenses)}</span>
-                </div>
-                <div className="border-t border-border/50 pt-1 mt-1">
-                  <div className="flex justify-between font-medium">
-                    <span>Over</span>
-                    <span className="tabular-nums">{formatEuro(cockpitData.remaining)}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </Card>
+          {/* Samenvatting (compact) */}
+          <div className="flex items-center gap-6 text-[13px] text-muted-foreground">
+            <span>Inkomen <span className="tabular-nums text-foreground">{formatEuro(cockpitData.income)}</span></span>
+            <span>Uitgaven <span className="tabular-nums text-foreground">{formatEuro(cockpitData.fixedExpenses + cockpitData.variableExpenses)}</span></span>
+            <span>Over <span className={`tabular-nums font-medium ${cockpitData.remaining >= 0 ? 'text-positive' : 'text-negative'}`}>{formatEuro(cockpitData.remaining)}</span></span>
+          </div>
 
           {/* Standen bijwerken */}
-          <Card>
-            <div className="px-6 py-4 space-y-3">
+          <Card className="p-5 space-y-3">
               <h2 className="text-sm font-semibold">Standen bijwerken</h2>
               <div className="space-y-2">
                 {goals.map(goal => (
@@ -201,12 +171,10 @@ export default function MonthlyClosePage() {
                   </div>
                 ))}
               </div>
-            </div>
           </Card>
 
           {/* Volgende maand */}
-          <Card>
-            <div className="px-6 py-4 space-y-3">
+          <Card className="p-5 space-y-3">
               <h2 className="text-sm font-semibold">Volgende maand</h2>
               <div className="space-y-2">
                 <div className="flex items-center gap-3">
@@ -225,20 +193,29 @@ export default function MonthlyClosePage() {
                     />
                   </div>
                 </div>
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="close-notes" className="text-[13px] text-muted-foreground">
-                    Notities
-                  </label>
-                  <textarea
-                    id="close-notes"
-                    className="input-base resize-none"
-                    rows={3}
-                    value={notes}
-                    onChange={e => setNotes(e.target.value)}
-                  />
-                </div>
+                {showNotes || notes ? (
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="close-notes" className="text-[13px] text-muted-foreground">
+                      Notities
+                    </label>
+                    <textarea
+                      id="close-notes"
+                      className="input-base resize-none"
+                      rows={3}
+                      value={notes}
+                      onChange={e => setNotes(e.target.value)}
+                    />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="text-[13px] text-muted-foreground hover:text-foreground transition-colors text-left"
+                    onClick={() => setShowNotes(true)}
+                  >
+                    + Notities toevoegen
+                  </button>
+                )}
               </div>
-            </div>
           </Card>
 
           <Button

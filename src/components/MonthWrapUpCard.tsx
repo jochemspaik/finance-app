@@ -34,8 +34,8 @@ export function MonthWrapUpCard({ month, uncategorizedCount }: MonthWrapUpCardPr
           Nog {uncategorizedCount} transactie{uncategorizedCount !== 1 ? 's' : ''} categoriseren voor je {monthName} afsluit
         </p>
         <div className="flex gap-2 mt-3">
-          <Button asChild size="sm" variant="secondary" className="">
-            <Link to="/review">Categoriseren</Link>
+          <Button asChild size="sm" variant="secondary">
+            <Link to="/transactions?uncategorized=true">Categoriseren</Link>
           </Button>
         </div>
       </Card>
