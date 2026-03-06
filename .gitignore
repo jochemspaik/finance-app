@@ -26,6 +26,13 @@ finance.db-shm
 # Drizzle migrations (tables created programmatically)
 drizzle/
 
+# Claude / tooling
+.claude/
+.mcp.json
+.tldr/
+.tldrignore
+thoughts/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
