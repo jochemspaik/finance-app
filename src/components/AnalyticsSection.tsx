@@ -92,7 +92,7 @@ export default function AnalyticsSection({ selectedMonth }: AnalyticsSectionProp
   function deltaLabel(current: number, previous: number | undefined): string | null {
     if (previous === undefined || previous === 0) return null;
     const pct = Math.round(((current - previous) / Math.abs(previous)) * 100);
-    if (pct === 0) return null;
+    if (pct === 0 || Math.abs(pct) > 999) return null;
     return `${pct > 0 ? '+' : ''}${pct}%`;
   }
 

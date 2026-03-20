@@ -14,7 +14,7 @@ export function PageLayout({ title, subtitle, actions, children, maxWidth }: Pag
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
-          {subtitle && <p className="text-sm text-muted-foreground capitalize">{subtitle}</p>}
+          {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
         </div>
         {actions}
       </div>
